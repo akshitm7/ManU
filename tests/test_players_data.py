@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from tests.world import MAINTENANCE, NOW
+from united import jobs
 from united.domain import Fixture
 from united.jobs import run_due
 from united.players import parse_gameweek, parse_past_players, parse_player_history, parse_squad
@@ -125,3 +126,18 @@ def test_player_source_failure_leaves_the_odds_alone(empty, client, world):
     world.broken["/live/"] = MAINTENANCE
     run_due(empty, client, NOW)
     assert empty.job("past_players").error and empty.job("players").error and empty.snapshots("odds")
+
+
+def test_mid_season_move_keeps_both_matches(empty, past):
+    """Guéhi went to Chelsea with Palace, then again with City."""
+    from dataclasses import replace
+    empty.save_player_matches([past[0], replace(past[0], team="Man City", kickoff=past[0].kickoff + timedelta(days=200))])
+    assert [m.team for m in empty.player_matches()] == ["Man United", "Man City"]
+
+
+def test_players_load_at_once_when_the_squad_is_not_stored_yet(store, client):
+    """An install from before player data existed has fixtures but no squad."""
+    store.save_squad([])
+    store.replace_snapshot("gameweeks", NOW, {"season": "2627", "checked": []})
+    jobs._players(store, client, NOW)
+    assert store.squad() and len(store.snapshots("gameweeks")[-1]["checked"]) == 17

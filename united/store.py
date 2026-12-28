@@ -23,7 +23,7 @@ CREATE INDEX IF NOT EXISTS snapshots_kind ON snapshots (kind, id);
 CREATE TABLE IF NOT EXISTS player_matches (
     season TEXT, code INT, name TEXT, position TEXT, team TEXT, opponent TEXT, home INT, kickoff TEXT, minutes INT,
     started INT, bps INT, goals INT, assists INT, xg REAL, xa REAL, saves INT, conceded INT, xg_conceded REAL,
-    tackles INT, recoveries INT, clearances INT, PRIMARY KEY (season, code, opponent, home));
+    tackles INT, recoveries INT, clearances INT, PRIMARY KEY (season, code, kickoff));
 CREATE TABLE IF NOT EXISTS squad (
     code INT PRIMARY KEY, fpl_id INT, name TEXT, position TEXT, team TEXT, status TEXT, chance REAL, news TEXT,
     news_at TEXT);

@@ -112,10 +112,11 @@ def _players(store: Store, client: httpx.Client, now: datetime) -> None:
     """This season's appearances. A gameweek is fetched again until FPL has finished checking it."""
     season = current_season(store, now)
     fixtures = {f.id: f for f in store.fixtures(season)}
-    squad = store.squad()
-    if not fixtures or not squad:
-        raise BadPayload("waiting for fixtures and squads")
-    begun = parse_gameweeks(fetch(client, FPL_TEAMS))
+    if not fixtures:
+        raise BadPayload("waiting for the fixture list")
+    bootstrap = fetch(client, FPL_TEAMS)
+    squad, begun = parse_squad(bootstrap), parse_gameweeks(bootstrap)
+    store.save_squad(squad)
     saved = store.snapshots("gameweeks")
     checked = set(saved[-1]["checked"]) if saved and saved[-1]["season"] == season else set()
     wanted = [gw for gw in begun if gw not in checked]
