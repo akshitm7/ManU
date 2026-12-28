@@ -1,0 +1,103 @@
+{
+ "chosen": {
+  "half_life_days": 240,
+  "shrinkage": 2.0,
+  "xg_weight": 0.0
+ },
+ "grid": [
+  {
+   "half_life_days": 120,
+   "shrinkage": 2.0,
+   "xg_weight": 0.0,
+   "log_loss": 0.9639767051066224
+  },
+  {
+   "half_life_days": 120,
+   "shrinkage": 6.0,
+   "xg_weight": 0.0,
+   "log_loss": 0.9684799662525864
+  },
+  {
+   "half_life_days": 120,
+   "shrinkage": 15.0,
+   "xg_weight": 0.0,
+   "log_loss": 0.9788534400648893
+  },
+  {
+   "half_life_days": 240,
+   "shrinkage": 2.0,
+   "xg_weight": 0.0,
+   "log_loss": 0.9594103835745068
+  },
+  {
+   "half_life_days": 240,
+   "shrinkage": 6.0,
+   "xg_weight": 0.0,
+   "log_loss": 0.9626234480659313
+  },
+  {
+   "half_life_days": 240,
+   "shrinkage": 15.0,
+   "xg_weight": 0.0,
+   "log_loss": 0.9699592692404282
+  },
+  {
+   "half_life_days": 365,
+   "shrinkage": 2.0,
+   "xg_weight": 0.0,
+   "log_loss": 0.9598333629507845
+  },
+  {
+   "half_life_days": 365,
+   "shrinkage": 6.0,
+   "xg_weight": 0.0,
+   "log_loss": 0.9622724450388848
+  },
+  {
+   "half_life_days": 365,
+   "shrinkage": 15.0,
+   "xg_weight": 0.0,
+   "log_loss": 0.9679562046278228
+  },
+  {
+   "half_life_days": 540,
+   "shrinkage": 2.0,
+   "xg_weight": 0.0,
+   "log_loss": 0.9610538003357765
+  },
+  {
+   "half_life_days": 540,
+   "shrinkage": 6.0,
+   "xg_weight": 0.0,
+   "log_loss": 0.9630018487750485
+  },
+  {
+   "half_life_days": 540,
+   "shrinkage": 15.0,
+   "xg_weight": 0.0,
+   "log_loss": 0.9675938187012134
+  }
+ ],
+ "held_out": {
+  "n": 380,
+  "log_loss": 1.0389625911363485,
+  "brier": 0.6250644139353208,
+  "bookmaker_log_loss": 1.0152523829672504,
+  "baseline_log_loss": 1.08450287668523
+ },
+ "gap_to_bookmaker": [
+  0.009167528107922082,
+  0.03794763313515811
+ ],
+ "this_season": {
+  "n": 160,
+  "log_loss": 1.02397171143942,
+  "brier": 0.6147765561000073,
+  "bookmaker_log_loss": 1.031402191841251,
+  "baseline_log_loss": 1.0868068285245411
+ },
+ "xg_gain": [
+  -0.009258360263809466,
+  0.003656542024879618
+ ]
+}

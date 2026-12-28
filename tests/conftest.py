@@ -1,3 +1,7 @@
+import os
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # tests already run on several cores
+
 from datetime import datetime, timedelta, timezone
 from itertools import permutations
 

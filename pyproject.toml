@@ -16,7 +16,8 @@ build-backend = "setuptools.build_meta"
 packages = ["united"]
 
 [tool.setuptools.package-data]
-united = ["templates/*", "static/*"]
+united = ["templates/*", "static/*", "backtest.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-n 4"

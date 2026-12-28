@@ -88,6 +88,10 @@ class Store:
                 "FROM fixtures WHERE season = ? ORDER BY id", (season,)).fetchall()
         return [Fixture(r[0], _time(r[1]), *r[2:6], bool(r[6])) for r in rows]
 
+    def latest_season(self) -> str | None:
+        with self._db() as db:
+            return db.execute("SELECT max(season) FROM fixtures").fetchone()[0]
+
     def save_deductions(self, season: str, points: dict[str, int]) -> None:
         with self._db() as db:
             db.execute("DELETE FROM deductions WHERE season = ?", (season,))
@@ -100,6 +104,13 @@ class Store:
 
     def add_snapshot(self, kind: str, made_at: datetime, payload: dict) -> None:
         with self._db() as db:
+            db.execute("INSERT INTO snapshots (kind, made_at, payload) VALUES (?,?,?)",
+                       (kind, _iso(made_at), json.dumps(payload)))
+
+    def replace_snapshot(self, kind: str, made_at: datetime, payload: dict) -> None:
+        """Keep only the newest, for data whose history does not matter."""
+        with self._db() as db:
+            db.execute("DELETE FROM snapshots WHERE kind = ?", (kind,))
             db.execute("INSERT INTO snapshots (kind, made_at, payload) VALUES (?,?,?)",
                        (kind, _iso(made_at), json.dumps(payload)))
 

@@ -1,0 +1,223 @@
+"""What to refresh and when, and rebuilding the season odds when something changed."""
+import hashlib
+import json
+import logging
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from datetime import datetime, timedelta
+
+import httpx
+
+from united.config import FIRST_SEASON, TEAM, season_code
+from united.domain import Fixture, Match
+from united.season import SeasonSim, find_deductions, simulate, table
+from united.sources import (
+    ESPN_SCORES, ESPN_TABLE, FOOTBALL_DATA, FPL_FIXTURES, FPL_TEAMS, BadPayload, fetch,
+    parse_espn_scores, parse_espn_table, parse_football_data, parse_fpl_fixtures,
+)
+from united.store import JobState, Store
+from united.strength import ModelConfig, Strengths, fit, outcome_probs
+
+log = logging.getLogger(__name__)
+
+MODEL = ModelConfig(half_life_days=240, shrinkage=2.0)  # chosen by united.evaluate
+SIMS, BACKFILL_SIMS = 20000, 5000
+GOALS = {"title": (1, 1), "top4": (1, 4), "top_half": (1, 10), "survival": (1, 17)}
+EVERY = {
+    "fpl": timedelta(minutes=15),
+    "football_data": timedelta(hours=6),
+    "table": timedelta(minutes=60),
+    "scores": timedelta(minutes=15),
+}
+LIVE_SCORES, RETRY = timedelta(seconds=60), timedelta(minutes=5)
+FREEZE_BEFORE = timedelta(hours=48)
+
+
+def due(name: str, state: JobState, now: datetime, live: bool) -> bool:
+    if state.last_attempt is None or state.last_attempt > now:
+        return True
+    wait = LIVE_SCORES if live and name == "scores" else EVERY[name]
+    if state.error:
+        wait = min(wait, RETRY)
+    return now - state.last_attempt >= wait
+
+
+def is_live(fixtures: list[Fixture], now: datetime) -> bool:
+    return any(f.kickoff and not f.finished and
+               f.kickoff - timedelta(minutes=10) <= now <= f.kickoff + timedelta(hours=4) for f in fixtures)
+
+
+def current_season(store: Store, now: datetime) -> str:
+    return store.latest_season() or season_code(now.date())
+
+
+def _fpl(store: Store, client: httpx.Client, now: datetime) -> None:
+    fixtures = parse_fpl_fixtures(fetch(client, FPL_FIXTURES), fetch(client, FPL_TEAMS))
+    if len(fixtures) != 380:
+        raise BadPayload(f"expected 380 fixtures, got {len(fixtures)}")
+    first = min((f.kickoff for f in fixtures if f.kickoff), default=now)
+    store.save_fixtures(season_code(first.date()), fixtures)
+
+
+def _football_data(store: Store, client: httpx.Client, now: datetime) -> None:
+    season = current_season(store, now)
+    held = {(m.season, m.division) for m in store.matches()}
+    first = int(season[:2]) + 2000
+    seasons = [season_code(datetime(y, 8, 1).date()) for y in range(FIRST_SEASON, first + 1)]
+    wanted = [(s, d) for s in seasons for d in ("E0", "E1") if s == season or (s, d) not in held]
+
+    def get(item: tuple[str, str]) -> None:
+        s, division = item
+        try:
+            raw = fetch(client, FOOTBALL_DATA.format(season=s, division=division))
+        except httpx.HTTPStatusError as e:
+            started = any(f.finished for f in store.fixtures(season))
+            if s == season and e.response.status_code == 404 and not started:
+                return  # the file appears after the first matches
+            raise
+        store.save_matches(parse_football_data(raw, s))
+
+    with ThreadPoolExecutor(4) as pool:
+        for future in [pool.submit(get, w) for w in wanted]:
+            future.result()
+
+
+def _table(store: Store, client: httpx.Client, now: datetime) -> None:
+    season = current_season(store, now)
+    found = find_deductions(store.fixtures(season), parse_espn_table(fetch(client, ESPN_TABLE)))
+    if found is not None:
+        store.save_deductions(season, found)
+
+
+def _scores(store: Store, client: httpx.Client, now: datetime) -> None:
+    scores = parse_espn_scores(fetch(client, ESPN_SCORES))
+    store.replace_snapshot("scores", now, {"matches": [vars(s) for s in scores]})
+
+
+_JOBS = {"fpl": _fpl, "football_data": _football_data, "table": _table, "scores": _scores}
+
+
+def _explain(e: Exception) -> str:
+    if isinstance(e, httpx.HTTPStatusError):
+        return f"the site answered with error {e.response.status_code}"
+    if isinstance(e, httpx.TransportError):
+        return "could not connect"
+    return str(e) or type(e).__name__
+
+
+def run_due(store: Store, client: httpx.Client, now: datetime) -> list[str]:
+    """Run each overdue job once. A failure is recorded and never stops the others."""
+    ran = []
+    for name, job in _JOBS.items():
+        live = is_live(store.fixtures(current_season(store, now)), now)
+        if not due(name, store.job(name), now, live):
+            continue
+        ran.append(name)
+        try:
+            job(store, client, now)
+        except Exception as e:  # noqa: BLE001 - one source must never take the app down
+            log.warning("%s refresh failed: %r", name, e)
+            store.record_job(name, now, _explain(e))
+        else:
+            store.record_job(name, now, None)
+    if ran:
+        rebuild(store, now)
+        _backfill(store, now)
+    _freeze_predictions(store, now)
+    return ran
+
+
+def history(store: Store, season: str) -> list[Match]:
+    """All known results. FPL fills in recent ones that football-data.co.uk has not published yet."""
+    matches = store.matches()
+    held = {(m.home, m.away) for m in matches if m.division == "E0" and m.season == season}
+    return matches + [
+        Match("E0", season, f.kickoff, f.home, f.away, f.home_goals, f.away_goals)
+        for f in store.fixtures(season) if f.finished and f.kickoff and (f.home, f.away) not in held]
+
+
+def next_fixture(fixtures: list[Fixture]) -> Fixture | None:
+    ours = [f for f in fixtures if not f.finished and TEAM in (f.home, f.away)]
+    return min(ours, key=lambda f: (f.kickoff is None, f.kickoff and f.kickoff.timestamp(), f.id), default=None)
+
+
+def chances(sim: SeasonSim) -> dict[str, float]:
+    return {name: sim.prob(TEAM, *span) for name, span in GOALS.items()}
+
+
+def _summary(s: Strengths, sim: SeasonSim, fixtures: list[Fixture], deductions: dict[str, int]) -> dict:
+    upcoming = next_fixture(fixtures)
+    swing = {}
+    if upcoming:
+        for outcome in "HDA":
+            if sim.outcome_share(upcoming.id, outcome):
+                swing[outcome] = chances(sim.given(upcoming.id, outcome))
+    return {
+        "played": next(r.played for r in table(fixtures, deductions) if r.team == TEAM),
+        "positions": {t: sim.position_probs(t).tolist() for t in sim.teams},
+        "expected_points": {t: float(sim.points[:, i].mean()) for i, t in enumerate(sim.teams)},
+        "chances": chances(sim),
+        "match_probs": {str(f.id): outcome_probs(s, f.home, f.away) for f in fixtures if not f.finished},
+        "next": {"id": upcoming.id, "swing": swing} if upcoming else None,
+    }
+
+
+def _signature(fixtures: list[Fixture], deductions: dict[str, int], old_matches: int) -> str:
+    facts = [[f.id, f.home, f.away, f.home_goals, f.away_goals, f.finished,
+              f.kickoff and f.kickoff.isoformat()] for f in fixtures]
+    text = json.dumps([facts, sorted(deductions.items()), old_matches, vars(MODEL)])
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def rebuild(store: Store, now: datetime) -> bool:
+    """Refit and re-simulate, but only if results, fixtures or deductions changed."""
+    season = current_season(store, now)
+    fixtures, deductions = store.fixtures(season), store.deductions(season)
+    old = sum(m.season != season for m in store.matches())
+    if not fixtures or not old:
+        return False
+    signature = _signature(fixtures, deductions, old)
+    live = [s for s in store.snapshots("odds") if not s["reconstructed"]]
+    if live and live[-1]["signature"] == signature:
+        return False
+    strengths = fit(history(store, season), now, MODEL)
+    sim = simulate(strengths, fixtures, deductions, SIMS)
+    store.add_snapshot("odds", now, {
+        "season": season, "as_of": now.isoformat(), "reconstructed": False, "signature": signature,
+        **_summary(strengths, sim, fixtures, deductions)})
+    return True
+
+
+def _backfill(store: Store, now: datetime) -> None:
+    """Fill the history chart: the odds as they would have stood before each match United have played."""
+    season = current_season(store, now)
+    snapshots = [s for s in store.snapshots("odds") if s["season"] == season]
+    if not snapshots or any(s["reconstructed"] for s in snapshots):
+        return
+    fixtures, matches = store.fixtures(season), history(store, season)
+    ours = sorted((f for f in fixtures if f.finished and f.kickoff and TEAM in (f.home, f.away)),
+                  key=lambda f: f.kickoff)
+    for f in ours:
+        then = [replace(x, finished=False, home_goals=None, away_goals=None)
+                if x.finished and x.kickoff and x.kickoff >= f.kickoff else x for x in fixtures]
+        strengths = fit(matches, f.kickoff, MODEL)
+        sim = simulate(strengths, then, {}, BACKFILL_SIMS)
+        summary = _summary(strengths, sim, then, {})
+        store.add_snapshot("odds", now, {
+            "season": season, "as_of": f.kickoff.isoformat(), "reconstructed": True, "signature": "",
+            "played": summary["played"], "chances": summary["chances"],
+            "positions": {TEAM: summary["positions"][TEAM]}})
+
+
+def _freeze_predictions(store: Store, now: datetime) -> None:
+    """Record each match's prediction once, before kick-off. It is never changed afterwards."""
+    season = current_season(store, now)
+    odds = [s for s in store.snapshots("odds") if not s["reconstructed"] and s["season"] == season]
+    if not odds:
+        return
+    done = {(p["season"], p["fixture"]) for p in store.snapshots("prediction")}
+    for f in store.fixtures(season):
+        probs = odds[-1]["match_probs"].get(str(f.id))
+        if probs and f.kickoff and now < f.kickoff <= now + FREEZE_BEFORE and (season, f.id) not in done:
+            store.add_snapshot("prediction", now, {
+                "season": season, "fixture": f.id, "home": f.home, "away": f.away, "probs": probs})
