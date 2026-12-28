@@ -2,13 +2,19 @@ import os
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # tests already run on several cores
 
+import shutil
 from datetime import datetime, timedelta, timezone
 from itertools import permutations
 
+import httpx
 import numpy as np
 import pytest
 
+from tests.world import NOW, World
+from united import jobs, sources
 from united.domain import Fixture, Match
+from united.jobs import run_due
+from united.store import Store
 
 START = datetime(2025, 8, 15, 14, tzinfo=timezone.utc)
 TEAMS = [chr(ord("A") + i) for i in range(20)]
@@ -44,3 +50,37 @@ def schedule(league):
                 first[i].home_goals if n < 190 else None, first[i].away_goals if n < 190 else None, n < 190)
         for n, i in enumerate(order)
     ]
+
+
+@pytest.fixture
+def world(monkeypatch):
+    monkeypatch.setattr(jobs, "SIMS", 300)
+    monkeypatch.setattr(jobs, "BACKFILL_SIMS", 100)
+    monkeypatch.setattr(sources, "RETRY_WAIT", 0)
+    return World()
+
+
+@pytest.fixture
+def client(world):
+    return httpx.Client(transport=httpx.MockTransport(world.handler))
+
+
+@pytest.fixture
+def empty(tmp_path):
+    return Store(tmp_path / "t.db")
+
+
+@pytest.fixture(scope="session")
+def collected(tmp_path_factory):
+    """A database just after the first run at NOW. Built once, then copied for each test."""
+    path = tmp_path_factory.mktemp("db") / "base.db"
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(jobs, "SIMS", 300)
+        mp.setattr(jobs, "BACKFILL_SIMS", 100)
+        run_due(Store(path), httpx.Client(transport=httpx.MockTransport(World().handler)), NOW)
+    return path
+
+
+@pytest.fixture
+def store(tmp_path, collected):
+    return Store(shutil.copy(collected, tmp_path / "t.db"))

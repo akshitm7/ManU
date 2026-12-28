@@ -1,117 +1,14 @@
 import json
-import shutil
 from datetime import datetime, timedelta, timezone
-from itertools import permutations
 
 import httpx
-import numpy as np
 import pytest
 
+from tests.world import MAINTENANCE, NOW, united_played
 from united import jobs, sources
-from united.domain import _CLUBS
 from united.evaluate import BACKTEST
 from united.jobs import due, is_live, rebuild, run_due
-from united.season import table
-from united.store import JobState, Store
-
-NOW = datetime(2026, 12, 28, 12, tzinfo=timezone.utc)
-NAMES = list(_CLUBS)
-MAINTENANCE = httpx.Response(200, content=b"<!DOCTYPE html><title>We will come back soon</title>")
-
-
-class World:
-    """A fake internet with a coherent season: 170 played, 210 to come, from 30 December."""
-
-    def __init__(self):
-        rng = np.random.default_rng(0)
-        pairs = [(h, a) for h, a in permutations(range(20), 2)]
-        order = rng.permutation(380)
-        self.fixtures = []
-        for n, i in enumerate(order):
-            done = n < 170
-            when = datetime(2026, 8, 21, 19, tzinfo=timezone.utc) + timedelta(days=n // 10 * 7) if done else \
-                datetime(2026, 12, 30, 19, 30, tzinfo=timezone.utc) + timedelta(days=(n - 170) // 10 * 7)
-            hg, ag = (int(x) for x in rng.poisson((1.6, 1.2)))
-            self.fixtures.append(dict(
-                id=n + 1, kickoff_time=when.isoformat(), team_h=pairs[i][0] + 1, team_a=pairs[i][1] + 1,
-                team_h_score=hg if done else None, team_a_score=ag if done else None, finished_provisional=done))
-        self.broken = {}
-        self.calls = []
-
-    def handler(self, request):
-        url = str(request.url)
-        self.calls.append(url)
-        for part, response in self.broken.items():
-            if part in url:
-                if isinstance(response, Exception):
-                    raise response
-                return response
-        if "football-data" in url:
-            return httpx.Response(200, content=self.csv(url))
-        if "bootstrap" in url:
-            return httpx.Response(200, json={"teams": [
-                {"id": i + 1, "name": _CLUBS[n][0]} for i, n in enumerate(NAMES)]})
-        if "fantasy" in url:
-            return httpx.Response(200, json=self.fixtures)
-        if "standings" in url:
-            fx = sources.parse_fpl_fixtures(json.dumps(self.fixtures).encode(), json.dumps(
-                {"teams": [{"id": i + 1, "name": _CLUBS[n][0]} for i, n in enumerate(NAMES)]}).encode())
-            return httpx.Response(200, json={"children": [{"standings": {"entries": [
-                {"team": {"displayName": _CLUBS[r.team][1]},
-                 "stats": [{"name": "gamesPlayed", "value": r.played}, {"name": "points", "value": r.points}]}
-                for r in table(fx, {})]}}]})
-        return httpx.Response(200, json={"events": []})
-
-    def csv(self, url):
-        season, division = url.split("/")[-2], url.split("/")[-1][:2]
-        if season == "2627":
-            rows = [(NAMES[f["team_h"] - 1], NAMES[f["team_a"] - 1], f["team_h_score"], f["team_a_score"])
-                    for f in self.fixtures[:160]]
-        else:
-            rng = np.random.default_rng(int(season))
-            rows = [(h, a, *rng.poisson((1.6, 1.2))) for h, a in permutations(NAMES[:20], 2)]
-        lines = ["Div,Date,Time,HomeTeam,AwayTeam,FTHG,FTAG,AvgH,AvgD,AvgA"]
-        lines += [f"{division},01/09/20{season[:2]},15:00,{h},{a},{x},{y},2.1,3.4,3.5" for h, a, x, y in rows]
-        return "\n".join(lines).encode()
-
-
-@pytest.fixture
-def world(monkeypatch):
-    monkeypatch.setattr(jobs, "SIMS", 300)
-    monkeypatch.setattr(jobs, "BACKFILL_SIMS", 100)
-    monkeypatch.setattr(sources, "RETRY_WAIT", 0)
-    return World()
-
-
-@pytest.fixture
-def client(world):
-    return httpx.Client(transport=httpx.MockTransport(world.handler))
-
-
-@pytest.fixture
-def empty(tmp_path):
-    return Store(tmp_path / "t.db")
-
-
-@pytest.fixture(scope="session")
-def collected(tmp_path_factory):
-    """A database just after the first run at NOW. Built once, then copied for each test."""
-    path = tmp_path_factory.mktemp("db") / "base.db"
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(jobs, "SIMS", 300)
-        mp.setattr(jobs, "BACKFILL_SIMS", 100)
-        run_due(Store(path), httpx.Client(transport=httpx.MockTransport(World().handler)), NOW)
-    return path
-
-
-@pytest.fixture
-def store(tmp_path, collected):
-    return Store(shutil.copy(collected, tmp_path / "t.db"))
-
-
-def united_played(world):
-    united = NAMES.index("Man United") + 1
-    return sum(f["finished_provisional"] and united in (f["team_h"], f["team_a"]) for f in world.fixtures)
+from united.store import JobState
 
 
 def ago(**kw):
