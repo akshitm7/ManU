@@ -25,7 +25,7 @@ Transfer fees (no reliable source), cloud hosting, user accounts, mobile app.
 ## Constraints
 - Runs on the user's Windows 11 laptop (Python 3.13; no Node or Docker). Local access only (127.0.0.1).
 - Stops when the laptop sleeps; on wake it catches up on missed jobs. Can start at login.
-- Database lives in %LOCALAPPDATA%, not the project, because the project folder syncs to OneDrive.
+- Database lives in %USERPROFILE%\.united, not the project, because the project folder syncs to OneDrive.
 - Free sources only, no bypassing of sites that block automated access.
 
 ## Sources (tested 2026-12-28)

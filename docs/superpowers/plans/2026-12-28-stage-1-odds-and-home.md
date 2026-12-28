@@ -16,7 +16,7 @@
 
 - Windows 11, Python 3.13; no Node or Docker.
 - Serve on `127.0.0.1:8717` only.
-- Database and virtual environment live in `%LOCALAPPDATA%\UnitedCommandCentre`, never in the OneDrive project folder.
+- Database and virtual environment live in `%USERPROFILE%\.united`, never in the OneDrive project folder.
 - Free sources only; never bypass a site that blocks automated access.
 - Every panel shows its data's age; failures are visible; no invented numbers.
 - Accuracy is reported only on matches predicted before kick-off or held out from fitting.

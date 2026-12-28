@@ -1,0 +1,124 @@
+"""SQLite storage. Each call opens its own connection, so any thread may use a Store."""
+import json
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+from united.domain import Fixture, Match
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS matches (
+    division TEXT, season TEXT, date TEXT, home TEXT, away TEXT, home_goals INT, away_goals INT,
+    home_xg REAL, away_xg REAL, odds TEXT, PRIMARY KEY (division, season, home, away));
+CREATE TABLE IF NOT EXISTS fixtures (
+    season TEXT, id INT, kickoff TEXT, home TEXT, away TEXT, home_goals INT, away_goals INT,
+    finished INT, PRIMARY KEY (season, id));
+CREATE TABLE IF NOT EXISTS deductions (season TEXT, team TEXT, points INT, PRIMARY KEY (season, team));
+CREATE TABLE IF NOT EXISTS snapshots (id INTEGER PRIMARY KEY, kind TEXT, made_at TEXT, payload TEXT);
+CREATE INDEX IF NOT EXISTS snapshots_kind ON snapshots (kind, id);
+CREATE TABLE IF NOT EXISTS jobs (name TEXT PRIMARY KEY, last_attempt TEXT, last_success TEXT, error TEXT);
+"""
+
+
+@dataclass(frozen=True)
+class JobState:
+    last_attempt: datetime | None
+    last_success: datetime | None
+    error: str | None
+
+
+def _iso(t: datetime | None) -> str | None:
+    return t.isoformat() if t else None
+
+
+def _time(s: str | None) -> datetime | None:
+    return datetime.fromisoformat(s) if s else None
+
+
+class Store:
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self._db() as db:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.executescript(_SCHEMA)
+
+    @contextmanager
+    def _db(self) -> Iterator[sqlite3.Connection]:
+        db = sqlite3.connect(self.path, timeout=30)
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    def save_matches(self, matches: list[Match]) -> None:
+        rows = [
+            (m.division, m.season, _iso(m.date), m.home, m.away, m.home_goals, m.away_goals,
+             m.home_xg, m.away_xg, json.dumps(m.odds) if m.odds else None)
+            for m in matches
+        ]
+        with self._db() as db:
+            db.executemany("INSERT OR REPLACE INTO matches VALUES (?,?,?,?,?,?,?,?,?,?)", rows)
+
+    def matches(self) -> list[Match]:
+        with self._db() as db:
+            rows = db.execute("SELECT * FROM matches ORDER BY date, division, home").fetchall()
+        return [
+            Match(r[0], r[1], _time(r[2]), *r[3:9], tuple(json.loads(r[9])) if r[9] else None)
+            for r in rows
+        ]
+
+    def save_fixtures(self, season: str, fixtures: list[Fixture]) -> None:
+        rows = [
+            (season, f.id, _iso(f.kickoff), f.home, f.away, f.home_goals, f.away_goals, f.finished)
+            for f in fixtures
+        ]
+        with self._db() as db:
+            db.execute("DELETE FROM fixtures WHERE season = ?", (season,))
+            db.executemany("INSERT INTO fixtures VALUES (?,?,?,?,?,?,?,?)", rows)
+
+    def fixtures(self, season: str) -> list[Fixture]:
+        with self._db() as db:
+            rows = db.execute(
+                "SELECT id, kickoff, home, away, home_goals, away_goals, finished "
+                "FROM fixtures WHERE season = ? ORDER BY id", (season,)).fetchall()
+        return [Fixture(r[0], _time(r[1]), *r[2:6], bool(r[6])) for r in rows]
+
+    def save_deductions(self, season: str, points: dict[str, int]) -> None:
+        with self._db() as db:
+            db.execute("DELETE FROM deductions WHERE season = ?", (season,))
+            db.executemany("INSERT INTO deductions VALUES (?,?,?)",
+                           [(season, team, n) for team, n in points.items()])
+
+    def deductions(self, season: str) -> dict[str, int]:
+        with self._db() as db:
+            return dict(db.execute("SELECT team, points FROM deductions WHERE season = ?", (season,)))
+
+    def add_snapshot(self, kind: str, made_at: datetime, payload: dict) -> None:
+        with self._db() as db:
+            db.execute("INSERT INTO snapshots (kind, made_at, payload) VALUES (?,?,?)",
+                       (kind, _iso(made_at), json.dumps(payload)))
+
+    def snapshots(self, kind: str) -> list[dict]:
+        with self._db() as db:
+            rows = db.execute("SELECT id, made_at, payload FROM snapshots WHERE kind = ? ORDER BY id",
+                              (kind,)).fetchall()
+        return [{**json.loads(p), "id": i, "made_at": t} for i, t, p in rows]
+
+    def record_job(self, name: str, at: datetime, error: str | None) -> None:
+        with self._db() as db:
+            db.execute(
+                "INSERT INTO jobs VALUES (?1, ?2, CASE WHEN ?3 IS NULL THEN ?2 END, ?3) "
+                "ON CONFLICT (name) DO UPDATE SET last_attempt = ?2, error = ?3, "
+                "last_success = CASE WHEN ?3 IS NULL THEN ?2 ELSE last_success END",
+                (name, _iso(at), error))
+
+    def job(self, name: str) -> JobState:
+        with self._db() as db:
+            row = db.execute("SELECT last_attempt, last_success, error FROM jobs WHERE name = ?",
+                             (name,)).fetchone()
+        return JobState(_time(row[0]), _time(row[1]), row[2]) if row else JobState(None, None, None)

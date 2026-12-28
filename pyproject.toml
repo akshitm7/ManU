@@ -1,0 +1,22 @@
+[project]
+name = "united-command-centre"
+version = "0.1.0"
+description = "A personal, always-updating Manchester United analytics platform"
+requires-python = ">=3.13"
+dependencies = ["numpy", "scipy", "httpx", "fastapi", "uvicorn", "jinja2", "tzdata"]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-xdist"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["united"]
+
+[tool.setuptools.package-data]
+united = ["templates/*", "static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
