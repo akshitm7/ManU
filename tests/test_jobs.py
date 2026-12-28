@@ -132,3 +132,28 @@ def test_live_window(store, client):
 
 def test_model_uses_the_tuned_settings():
     assert vars(jobs.MODEL) == json.loads(BACKTEST.read_text())["chosen"]
+
+
+def test_renamed_club_in_results_is_rejected(store, client, world):
+    before = store.matches()
+    raw = world.csv("x/2627/E0.csv").replace(b"Man United", b"Man Utd")
+    world.broken["2627/E0"] = httpx.Response(200, content=raw)
+    run_due(store, client, NOW + timedelta(hours=7))
+    assert "Man Utd" in store.job("football_data").error
+    assert store.matches() == before
+
+
+def test_interrupted_history_is_completed_later(empty, client, world, monkeypatch):
+    real, calls = jobs.simulate, []
+
+    def interrupted(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 5:
+            raise KeyboardInterrupt
+        return real(*args, **kwargs)
+    monkeypatch.setattr(jobs, "simulate", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        run_due(empty, client, NOW)
+    run_due(empty, client, NOW + timedelta(hours=1))
+    n = united_played(world)
+    assert sorted(s["played"] for s in empty.snapshots("odds")) == list(range(n + 1))

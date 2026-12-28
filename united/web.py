@@ -85,10 +85,12 @@ def _for_united(f: Fixture, values: dict) -> dict:
 
 
 def _live(store: Store, now: datetime) -> dict | None:
+    """The score of United's next fixture while it is on. Once the result is in, the page moves to the next match."""
+    f = next_fixture(store.fixtures(current_season(store, now)))
     latest = store.snapshots("scores")
-    if not latest or now - datetime.fromisoformat(latest[-1]["made_at"]) > LIVE_FOR:
+    if not f or not latest or now - datetime.fromisoformat(latest[-1]["made_at"]) > LIVE_FOR:
         return None
-    return next((m for m in latest[-1]["matches"] if TEAM in (m["home"], m["away"]) and m["state"] != "pre"), None)
+    return next((m for m in latest[-1]["matches"] if (m["home"], m["away"]) == (f.home, f.away) and m["state"] != "pre"), None)
 
 
 def _recent(store: Store, season: str, fixtures: list[Fixture]) -> list[dict]:

@@ -8,4 +8,5 @@ if (-not (Test-Path (Join-Path $venv 'Scripts\python.exe'))) {
 }
 & (Join-Path $venv 'Scripts\python.exe') -m pip install --disable-pip-version-check -q -e "$project[dev]"
 if ($LASTEXITCODE -ne 0) { throw 'Could not install the dependencies.' }
+New-Item -Force -ItemType File (Join-Path $env:USERPROFILE '.united\installed') | Out-Null  # start.cmd looks for this
 Write-Host "Ready: $venv"

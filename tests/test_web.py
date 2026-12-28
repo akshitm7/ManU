@@ -126,3 +126,21 @@ def test_live_predictions_are_scored_after_the_match(store):
     ((0.516, 0.258, 0.226), [52, 26, 22]), ((1 / 3, 1 / 3, 1 / 3), [34, 33, 33]), ((0.98, 0.015, 0.005), [98, 1, 1])])
 def test_match_chances_add_up_to_100(probs, shown):
     assert whole_percentages(probs) == shown and sum(shown) == 100
+
+
+def test_finished_score_is_not_shown_under_the_next_opponent(store):
+    """Once the result is in, the page moves on, but ESPN still lists the old match."""
+    from dataclasses import replace
+    live(store, "post", "90'")
+    f = next_fixture(store.fixtures("2627"))
+    store.save_fixtures("2627", [replace(x, home_goals=2, away_goals=1, finished=True) if x.id == f.id else x
+                                 for x in store.fixtures("2627")])
+    c = browse(store)
+    assert c.get("/api/state").json()["live"] is None
+    assert "Full time" not in c.get("/").text and "from before kick-off" not in c.get("/").text
+
+
+def test_postponed_match_shows_no_score(store):
+    live(store, "off", "Postponed")
+    page = browse(store).get("/").text
+    assert '<p class="score"><b>Postponed</b></p>' in page and "Full time" not in page

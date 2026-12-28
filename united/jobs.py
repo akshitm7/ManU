@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 import httpx
 
 from united.config import FIRST_SEASON, TEAM, season_code
-from united.domain import Fixture, Match
+from united.domain import CLUBS, Fixture, Match
 from united.season import SeasonSim, find_deductions, simulate, table
 from united.sources import (
     ESPN_SCORES, ESPN_TABLE, FOOTBALL_DATA, FPL_FIXTURES, FPL_TEAMS, BadPayload, fetch,
@@ -75,7 +75,12 @@ def _football_data(store: Store, client: httpx.Client, now: datetime) -> None:
             if s == season and e.response.status_code == 404 and not started:
                 return  # the file appears after the first matches
             raise
-        store.save_matches(parse_football_data(raw, s))
+        matches = parse_football_data(raw, s)
+        if s == season and division == "E0":
+            unknown = {t for m in matches for t in (m.home, m.away)} - CLUBS
+            if unknown:
+                raise BadPayload(f"unknown club: {', '.join(sorted(unknown))}")
+        store.save_matches(matches)
 
     with ThreadPoolExecutor(4) as pool:
         for future in [pool.submit(get, w) for w in wanted]:
@@ -189,15 +194,21 @@ def rebuild(store: Store, now: datetime) -> bool:
 
 
 def _backfill(store: Store, now: datetime) -> None:
-    """Fill the history chart: the odds as they would have stood before each match United have played."""
+    """Fill gaps in the history chart: the odds as they would have stood before each match United have played.
+
+    Only missing points are added, so an interrupted run or time away is completed later.
+    """
     season = current_season(store, now)
     snapshots = [s for s in store.snapshots("odds") if s["season"] == season]
-    if not snapshots or any(s["reconstructed"] for s in snapshots):
+    if not snapshots:
         return
+    held = {s["played"] for s in snapshots}
     fixtures, matches = store.fixtures(season), history(store, season)
     ours = sorted((f for f in fixtures if f.finished and f.kickoff and TEAM in (f.home, f.away)),
                   key=lambda f: f.kickoff)
-    for f in ours:
+    for played, f in enumerate(ours):
+        if played in held:
+            continue
         then = [replace(x, finished=False, home_goals=None, away_goals=None)
                 if x.finished and x.kickoff and x.kickoff >= f.kickoff else x for x in fixtures]
         strengths = fit(matches, f.kickoff, MODEL)

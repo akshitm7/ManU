@@ -42,8 +42,8 @@ class LiveScore:
     away: str
     home_goals: int
     away_goals: int
-    state: str  # "pre", "in" or "post"
-    clock: str
+    state: str  # "pre", "in", "post", or "off" when postponed or abandoned
+    clock: str  # minutes played, or the reason a match is off
 
 
 def _strict[**P, T](parse: Callable[P, T]) -> Callable[P, T]:
@@ -128,9 +128,12 @@ def parse_espn_scores(raw: bytes) -> list[LiveScore]:
     for event in json.loads(raw)["events"]:
         side = {c["homeAway"]: c for c in event["competitions"][0]["competitors"]}
         status = event["status"]
+        kind = status["type"]
+        # ESPN calls a postponed match "post" with a 0-0 score; only "completed" means it was played.
+        off = kind["state"] == "post" and not kind["completed"]
         scores.append(LiveScore(
             canonical("espn", side["home"]["team"]["displayName"]),
             canonical("espn", side["away"]["team"]["displayName"]),
             int(side["home"]["score"]), int(side["away"]["score"]),
-            status["type"]["state"], status["displayClock"]))
+            "off" if off else kind["state"], kind["description"] if off else status["displayClock"]))
     return scores

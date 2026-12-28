@@ -7,7 +7,7 @@ from scipy.special import factorial
 
 from united.domain import Fixture
 from united.sources import Standing
-from united.strength import MAX_GOALS, Strengths, low_score_factor
+from united.strength import MAX_GOALS, Draws, Strengths, low_score_factor
 
 Outcome = Literal["H", "D", "A"]
 _CODE = {"H": 1, "D": 0, "A": -1}
@@ -96,18 +96,46 @@ def _draw_scores(lam, mu, rho, rng, outcome: Outcome | None) -> tuple[np.ndarray
     return home, away
 
 
-def _draw_forced(lam, mu, rho, rng, outcome: Outcome) -> tuple[np.ndarray, np.ndarray]:
-    """Draw straight from the scores with this result, so unlikely picks are as quick as likely ones."""
+def _forced_weights(lam, mu, rho, outcome: Outcome) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Every score with this result, and its probability in each season (up to 10 goals each)."""
     goals = np.arange(MAX_GOALS + 1)
     h, a = (g.ravel() for g in np.meshgrid(goals, goals, indexing="ij"))
     fits = np.sign(h - a) == _CODE[outcome]
     h, a = h[fits], a[fits]
-    # Factorials keep this a true Poisson weight; the shared exp(-lam - mu) cancels out.
-    weight = lam[:, None] ** h * mu[:, None] ** a / (factorial(h) * factorial(a))
-    weight *= low_score_factor(h, a, lam[:, None] * np.ones(len(h)), mu[:, None] * np.ones(len(h)), rho)
+    home, away = (np.exp(-r)[:, None] * r[:, None] ** goals / factorial(goals) for r in (lam, mu))
+    weight = home[:, h] * away[:, a]
+    for i in np.flatnonzero((h < 2) & (a < 2)):  # the correction only touches these scores
+        weight[:, i] *= low_score_factor(h[i], a[i], lam, mu, rho)
+    return h, a, weight
+
+
+def _draw_forced(lam, mu, rho, rng, outcome: Outcome) -> tuple[np.ndarray, np.ndarray]:
+    """Draw straight from the scores with this result, so unlikely picks are as quick as likely ones."""
+    h, a, weight = _forced_weights(lam, mu, rho, outcome)
     total = weight.cumsum(axis=1)
     pick = (total < rng.random(len(lam))[:, None] * total[:, -1:]).sum(axis=1)
     return h[pick], a[pick]
+
+
+def _rates(d: Draws, h: int, a: int) -> tuple[np.ndarray, np.ndarray]:
+    return (np.exp(d.base + d.home + d.attack[:, h] - d.defence[:, a]),
+            np.exp(d.base + d.attack[:, a] - d.defence[:, h]))
+
+
+def _strengths_given(s: Strengths, fixtures: list[Fixture], fixed: dict[int, Outcome], n: int,
+                     rng: np.random.Generator) -> Draws:
+    """Plausible strengths. Picked results count as evidence: strengths that make them likely appear more often."""
+    if not fixed:
+        return s.sample(n, rng)
+    pool = s.sample(2 * n, rng)
+    log_weight = np.zeros(2 * n)
+    for f in fixtures:
+        if f.id in fixed and not f.finished:
+            lam, mu = _rates(pool, pool.teams.index(f.home), pool.teams.index(f.away))
+            log_weight += np.log(_forced_weights(lam, mu, s.rho, fixed[f.id])[2].sum(axis=1))
+    weight = np.exp(log_weight - log_weight.max())
+    keep = rng.choice(2 * n, n, p=weight / weight.sum())
+    return Draws(pool.teams, pool.base[keep], pool.home[keep], pool.attack[keep], pool.defence[keep])
 
 
 def simulate(s: Strengths, fixtures: list[Fixture], deductions: dict[str, int], n: int = 20000, seed: int = 0,
@@ -119,15 +147,14 @@ def simulate(s: Strengths, fixtures: list[Fixture], deductions: dict[str, int], 
     teams = sorted(totals)
     index = {t: i for i, t in enumerate(teams)}
     points, gd, gf = (np.tile([totals[t][c] for t in teams], (n, 1)) for c in (1, 2, 3))
-    d = s.sample(n, rng)
+    d = _strengths_given(s, fixtures, fixed, n, rng)
     where = {t: d.teams.index(t) for t in teams}
     outcomes = {}
     for f in fixtures:
         if f.finished:
             continue
         h, a = where[f.home], where[f.away]
-        lam = np.exp(d.base + d.home + d.attack[:, h] - d.defence[:, a])
-        mu = np.exp(d.base + d.attack[:, a] - d.defence[:, h])
+        lam, mu = _rates(d, h, a)
         hg, ag = _draw_scores(lam, mu, s.rho, rng, fixed.get(f.id))
         result = np.sign(hg - ag)
         outcomes[f.id] = result.astype(np.int8)

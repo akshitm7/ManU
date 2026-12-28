@@ -8,7 +8,8 @@ async function check() {
   let state;
   try { state = await (await fetch("/api/state")).json(); } catch { return; }
   const live = JSON.stringify(state.live);
-  const changed = String(state.snapshot ?? "") !== body.dataset.snapshot || (lastLive !== undefined && live !== lastLive);
+  const changed = String(state.snapshot ?? "") !== body.dataset.snapshot ||
+    (body.dataset.page === "home" && lastLive !== undefined && live !== lastLive);
   lastLive = live;
   if (!changed || body.dataset.page === "accuracy") return;
   if (Object.keys(picks()).length) {

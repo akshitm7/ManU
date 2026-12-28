@@ -2,17 +2,19 @@
 {% block hero %}
 {% if match %}
   <h1>{{ match.opponent }} {{ match.venue }}</h1>
-  {% if live %}
+  {% if live and live.state == "off" %}
+  <p class="score"><b>{{ live.clock }}</b></p>
+  {% elif live %}
   <p class="score"><b>{{ live.home }} {{ live.home_goals }}–{{ live.away_goals }} {{ live.away }}</b> <span>{{ "Full time" if live.state == "post" else live.clock }}</span></p>
   {% endif %}
   <p class="when">{{ match.when }}</p>
   {% if match.probs %}
-  <div class="split" role="img" aria-label="{% if live %}Before kick-off: {% endif %}win {{ match.probs.Win[1] }}%, draw {{ match.probs.Draw[1] }}%, lose {{ match.probs.Lose[1] }}%">
+  <div class="split" role="img" aria-label="{% if live and live.state != "off" %}Before kick-off: {% endif %}win {{ match.probs.Win[1] }}%, draw {{ match.probs.Draw[1] }}%, lose {{ match.probs.Lose[1] }}%">
     {% for name, (p, shown) in match.probs.items() %}
     <div class="{{ name|lower }}" style="flex-grow:{{ '%.4f'|format(p) }}"><i></i><strong>{{ shown }}%</strong><span>{{ name }}</span></div>
     {% endfor %}
   </div>
-  {% if live %}<p class="when">These chances are from before kick-off.</p>{% endif %}
+  {% if live and live.state != "off" %}<p class="when">These chances are from before kick-off.</p>{% endif %}
   {% endif %}
 {% else %}
   <h1>Season finished</h1><p class="when">United ended with {{ points }} points in position {{ place }}.</p>

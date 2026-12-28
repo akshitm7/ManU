@@ -55,6 +55,7 @@ _CLUBS = {
     "Sunderland": ("Sunderland", "Sunderland"),
     "Tottenham": ("Spurs", "Tottenham Hotspur"),
 }
+CLUBS = frozenset(_CLUBS)
 _LOOKUP = {
     "fpl": {fpl: name for name, (fpl, _) in _CLUBS.items()},
     "espn": {espn: name for name, (_, espn) in _CLUBS.items()},

@@ -104,3 +104,14 @@ def test_fetch_retries_brief_failures(monkeypatch):
 def test_fetch_does_not_retry_a_block():
     with pytest.raises(httpx.HTTPStatusError):
         fetch(client(httpx.Response(403)), "https://example.test")
+
+
+@pytest.mark.parametrize("espn,ours", [
+    ({"name": "STATUS_FULL_TIME", "state": "post", "completed": True, "description": "Full Time"}, ("post", "0'")),
+    ({"name": "STATUS_POSTPONED", "state": "post", "completed": False, "description": "Postponed"}, ("off", "Postponed")),
+    ({"name": "STATUS_ABANDONED", "state": "post", "completed": False, "description": "Abandoned"}, ("off", "Abandoned"))])
+def test_only_completed_matches_are_full_time(espn, ours):
+    raw = json.loads(read("espn_scores.json"))
+    raw["events"][3]["status"]["type"].update(espn)
+    s = parse_espn_scores(json.dumps(raw).encode())[3]
+    assert (s.state, s.clock) == ours

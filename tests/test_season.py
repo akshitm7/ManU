@@ -124,3 +124,14 @@ def test_very_unlikely_pick_is_drawn_at_once():
     rng = CountingRng()
     h, a = _draw_scores(np.full(2000, 0.1), np.full(2000, 5.0), -0.05, rng, "H")
     assert (h > a).all() and rng.calls <= 3
+
+
+@pytest.mark.parametrize("outcome", ["H", "A"])
+def test_picking_a_result_agrees_with_seasons_where_it_happened(league, schedule, outcome):
+    """A result is also evidence about how strong the teams are, whichever way we look at it."""
+    weak = fit(league[1][::12], league[1][-1].date + timedelta(days=1), ModelConfig(3650, 1.0))
+    home = next(f for f in schedule if f.id == NEXT).home
+    free = simulate(weak, schedule, {}, n=40000)
+    mean = lambda sim: sim.points[:, sim.teams.index(home)].mean()
+    picked = simulate(weak, schedule, {}, n=40000, seed=1, fixed={NEXT: outcome})
+    assert mean(picked) == pytest.approx(mean(free.given(NEXT, outcome)), abs=0.35)
