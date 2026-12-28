@@ -7,9 +7,9 @@
   {% endif %}
   <p class="when">{{ match.when }}</p>
   {% if match.probs %}
-  <div class="split" role="img" aria-label="{% if live %}Before kick-off: {% endif %}win {{ match.probs.Win|percent }}, draw {{ match.probs.Draw|percent }}, lose {{ match.probs.Lose|percent }}">
-    {% for name, p in match.probs.items() %}
-    <div class="{{ name|lower }}" style="flex-grow:{{ '%.4f'|format(p) }}"><i></i><strong>{{ p|percent }}</strong><span>{{ name }}</span></div>
+  <div class="split" role="img" aria-label="{% if live %}Before kick-off: {% endif %}win {{ match.probs.Win[1] }}%, draw {{ match.probs.Draw[1] }}%, lose {{ match.probs.Lose[1] }}%">
+    {% for name, (p, shown) in match.probs.items() %}
+    <div class="{{ name|lower }}" style="flex-grow:{{ '%.4f'|format(p) }}"><i></i><strong>{{ shown }}%</strong><span>{{ name }}</span></div>
     {% endfor %}
   </div>
   {% if live %}<p class="when">These chances are from before kick-off.</p>{% endif %}

@@ -3,10 +3,11 @@ from dataclasses import dataclass
 from typing import Literal
 
 import numpy as np
+from scipy.special import factorial
 
 from united.domain import Fixture
 from united.sources import Standing
-from united.strength import Strengths, low_score_factor
+from united.strength import MAX_GOALS, Strengths, low_score_factor
 
 Outcome = Literal["H", "D", "A"]
 _CODE = {"H": 1, "D": 0, "A": -1}
@@ -80,7 +81,9 @@ class SeasonSim:
 
 
 def _draw_scores(lam, mu, rho, rng, outcome: Outcome | None) -> tuple[np.ndarray, np.ndarray]:
-    """Scores from the low-score-corrected model, by rejection; optionally forced to one result."""
+    """Scores from the low-score-corrected model; optionally forced to one result."""
+    if outcome:
+        return _draw_forced(lam, mu, rho, rng, outcome)
     home, away = np.zeros(len(lam), int), np.zeros(len(lam), int)
     ceiling = np.maximum.reduce([np.ones_like(lam), 1 - lam * mu * rho, 1 + lam * rho, 1 + mu * rho,
                                  np.full_like(lam, 1 - rho)])
@@ -88,11 +91,23 @@ def _draw_scores(lam, mu, rho, rng, outcome: Outcome | None) -> tuple[np.ndarray
     while todo.size:
         h, a = rng.poisson(lam[todo]), rng.poisson(mu[todo])
         keep = rng.random(todo.size) * ceiling[todo] < low_score_factor(h, a, lam[todo], mu[todo], rho)
-        if outcome:
-            keep &= np.sign(h - a) == _CODE[outcome]
         home[todo[keep]], away[todo[keep]] = h[keep], a[keep]
         todo = todo[~keep]
     return home, away
+
+
+def _draw_forced(lam, mu, rho, rng, outcome: Outcome) -> tuple[np.ndarray, np.ndarray]:
+    """Draw straight from the scores with this result, so unlikely picks are as quick as likely ones."""
+    goals = np.arange(MAX_GOALS + 1)
+    h, a = (g.ravel() for g in np.meshgrid(goals, goals, indexing="ij"))
+    fits = np.sign(h - a) == _CODE[outcome]
+    h, a = h[fits], a[fits]
+    # Factorials keep this a true Poisson weight; the shared exp(-lam - mu) cancels out.
+    weight = lam[:, None] ** h * mu[:, None] ** a / (factorial(h) * factorial(a))
+    weight *= low_score_factor(h, a, lam[:, None] * np.ones(len(h)), mu[:, None] * np.ones(len(h)), rho)
+    total = weight.cumsum(axis=1)
+    pick = (total < rng.random(len(lam))[:, None] * total[:, -1:]).sum(axis=1)
+    return h[pick], a[pick]
 
 
 def simulate(s: Strengths, fixtures: list[Fixture], deductions: dict[str, int], n: int = 20000, seed: int = 0,

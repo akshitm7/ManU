@@ -37,6 +37,19 @@ def percent(p: float, certain: bool = False) -> str:
     return ">99%" if p > 0.99 else f"{p:.0%}"
 
 
+def whole_percentages(probs: tuple[float, ...]) -> list[int]:
+    """Round so the parts still add up to 100.
+
+    Spare points go first to chances that would otherwise show as zero, then to the largest remainders.
+    """
+    parts = [100 * p for p in probs]
+    shown = [int(p + 1e-9) for p in parts]
+    order = sorted(range(len(parts)), key=lambda i: (shown[i] > 0, -round(parts[i] - shown[i], 9), -parts[i]))
+    for i in order[:100 - sum(shown)]:
+        shown[i] += 1
+    return shown
+
+
 def ago(then: datetime | None, now: datetime) -> str:
     if then is None:
         return "never"
@@ -96,9 +109,9 @@ def _recent(store: Store, season: str, fixtures: list[Fixture]) -> list[dict]:
 
 
 def _chart(points: list[dict], goal: str) -> dict:
-    """Line-chart geometry on a 320 by 130 canvas. The scale is always 0 to 100%."""
-    step = 300 / max(len(points) - 1, 1)
-    dots = [{"x": round(10 + i * step, 1), "y": round(118 - 106 * p["chances"][goal], 1),
+    """Line-chart geometry on a 320 by 130 canvas, with labels on the left. The scale is always 0 to 100%."""
+    step = 272 / max(len(points) - 1, 1)
+    dots = [{"x": round(38 + i * step, 1), "y": round(118 - 106 * p["chances"][goal], 1),
              "text": percent(p["chances"][goal]), "after": p["played"], "real": not p["reconstructed"]}
             for i, p in enumerate(points)]
     return {"name": GOAL_NAMES[goal], "dots": dots, "now": dots[-1]["text"],
@@ -143,7 +156,7 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
             probs = latest["match_probs"].get(str(f.id))
             swing = latest["next"]["swing"] if latest["next"] and latest["next"]["id"] == f.id else {}
             match = {"opponent": _opponent(f), "venue": "at home" if f.home == TEAM else "away", "when": when(f.kickoff),
-                     "probs": _for_united(f, dict(zip("HDA", probs))) if probs else None,
+                     "probs": _for_united(f, dict(zip("HDA", zip(probs, whole_percentages(probs))))) if probs else None,
                      "swing": _for_united(f, swing) if swing else None}
         finishes = latest["positions"][TEAM]
         ladder = [{"place": i + 1, "row": r, "chance": finishes[i], "width": 100 * finishes[i] / max(finishes)}

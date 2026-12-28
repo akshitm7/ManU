@@ -97,3 +97,30 @@ def test_simulated_outcomes_match_the_model(s, schedule):
 def test_same_seed_same_answer(s, schedule):
     a, b = (simulate(s, schedule, {}, n=300, seed=4) for _ in range(2))
     assert (a.positions == b.positions).all()
+
+
+def test_forced_scores_follow_the_same_model():
+    """Forcing a result gives the same scores as keeping only the free draws that ended that way."""
+    from united.season import _draw_scores
+    rng = np.random.default_rng(0)
+    lam, mu = np.full(60000, 1.1), np.full(60000, 1.7)
+    h, a = _draw_scores(lam, mu, -0.05, rng, None)
+    for outcome, keep in (("H", h > a), ("D", h == a), ("A", h < a)):
+        fh, fa = _draw_scores(lam, mu, -0.05, rng, outcome)
+        assert (fh.mean(), fa.mean()) == pytest.approx((h[keep].mean(), a[keep].mean()), abs=0.04)
+
+
+def test_very_unlikely_pick_is_drawn_at_once():
+    from united.season import _draw_scores
+
+    class CountingRng:
+        def __init__(self):
+            self.rng, self.calls = np.random.default_rng(0), 0
+
+        def __getattr__(self, name):
+            self.calls += 1
+            return getattr(self.rng, name)
+
+    rng = CountingRng()
+    h, a = _draw_scores(np.full(2000, 0.1), np.full(2000, 5.0), -0.05, rng, "H")
+    assert (h > a).all() and rng.calls <= 3

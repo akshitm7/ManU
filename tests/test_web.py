@@ -8,7 +8,7 @@ from united.evaluate import live_predictions
 from united.jobs import next_fixture
 from united.season import table
 from united.store import Store
-from united.web import create_app, percent
+from united.web import create_app, percent, whole_percentages
 
 
 def browse(store, now=NOW):
@@ -120,3 +120,9 @@ def test_live_predictions_are_scored_after_the_match(store):
     preds = live_predictions(store)
     assert len(preds) == 1 and preds[0].probs == (0.5, 0.3, 0.2) and preds[0].bookmaker
     assert "1 match" in browse(store).get("/accuracy").text
+
+
+@pytest.mark.parametrize("probs,shown", [
+    ((0.516, 0.258, 0.226), [52, 26, 22]), ((1 / 3, 1 / 3, 1 / 3), [34, 33, 33]), ((0.98, 0.015, 0.005), [98, 1, 1])])
+def test_match_chances_add_up_to_100(probs, shown):
+    assert whole_percentages(probs) == shown and sum(shown) == 100

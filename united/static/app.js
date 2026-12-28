@@ -29,6 +29,8 @@ if (form) {
     const mine = ++latest;
     const chosen = picks();
     status.textContent = "Simulating…";
+    await new Promise((done) => setTimeout(done, 350)); // let quick picks settle into one simulation
+    if (mine !== latest) return;
     try {
       const response = await fetch("/api/what-if", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(chosen),
