@@ -10,6 +10,10 @@ import httpx
 
 from united.config import FIRST_SEASON, TEAM, season_code
 from united.domain import CLUBS, Fixture, Match
+from united.players import (
+    FIRST_PLAYER_SEASON, GAMEWEEK, HISTORY, PAST, PAST_IDS, PAST_MATCHES, parse_gameweek, parse_gameweeks,
+    parse_past_players, parse_player_history, parse_squad,
+)
 from united.season import SeasonSim, find_deductions, simulate, table
 from united.sources import (
     ESPN_SCORES, ESPN_TABLE, FOOTBALL_DATA, FPL_FIXTURES, FPL_TEAMS, BadPayload, fetch,
@@ -28,15 +32,18 @@ EVERY = {
     "football_data": timedelta(hours=6),
     "table": timedelta(minutes=60),
     "scores": timedelta(minutes=15),
+    "players": timedelta(minutes=60),
+    "past_players": timedelta(hours=24),
 }
-LIVE_SCORES, RETRY = timedelta(seconds=60), timedelta(minutes=5)
+URGENT = {"scores": timedelta(seconds=60), "players": timedelta(minutes=5)}
+RETRY = timedelta(minutes=5)
 FREEZE_BEFORE = timedelta(hours=48)
 
 
-def due(name: str, state: JobState, now: datetime, live: bool) -> bool:
+def due(name: str, state: JobState, now: datetime, urgent: bool) -> bool:
     if state.last_attempt is None or state.last_attempt > now:
         return True
-    wait = LIVE_SCORES if live and name == "scores" else EVERY[name]
+    wait = URGENT[name] if urgent and name in URGENT else EVERY[name]
     if state.error:
         wait = min(wait, RETRY)
     return now - state.last_attempt >= wait
@@ -52,11 +59,13 @@ def current_season(store: Store, now: datetime) -> str:
 
 
 def _fpl(store: Store, client: httpx.Client, now: datetime) -> None:
-    fixtures = parse_fpl_fixtures(fetch(client, FPL_FIXTURES), fetch(client, FPL_TEAMS))
+    bootstrap = fetch(client, FPL_TEAMS)
+    fixtures = parse_fpl_fixtures(fetch(client, FPL_FIXTURES), bootstrap)
     if len(fixtures) != 380:
         raise BadPayload(f"expected 380 fixtures, got {len(fixtures)}")
     first = min((f.kickoff for f in fixtures if f.kickoff), default=now)
     store.save_fixtures(season_code(first.date()), fixtures)
+    store.save_squad(parse_squad(bootstrap))
 
 
 def _football_data(store: Store, client: httpx.Client, now: datetime) -> None:
@@ -99,7 +108,57 @@ def _scores(store: Store, client: httpx.Client, now: datetime) -> None:
     store.replace_snapshot("scores", now, {"matches": [vars(s) for s in scores]})
 
 
-_JOBS = {"fpl": _fpl, "football_data": _football_data, "table": _table, "scores": _scores}
+def _players(store: Store, client: httpx.Client, now: datetime) -> None:
+    """This season's appearances. A gameweek is fetched again until FPL has finished checking it."""
+    season = current_season(store, now)
+    fixtures = {f.id: f for f in store.fixtures(season)}
+    squad = store.squad()
+    if not fixtures or not squad:
+        raise BadPayload("waiting for fixtures and squads")
+    begun = parse_gameweeks(fetch(client, FPL_TEAMS))
+    saved = store.snapshots("gameweeks")
+    checked = set(saved[-1]["checked"]) if saved and saved[-1]["season"] == season else set()
+    wanted = [gw for gw in begun if gw not in checked]
+    if not wanted:
+        return
+    with ThreadPoolExecutor(4) as pool:
+        for rows in pool.map(lambda gw: parse_gameweek(
+                fetch(client, GAMEWEEK.format(gameweek=gw)), squad, fixtures, season), wanted):
+            store.save_player_matches(rows)
+        # United's own players come one by one, so double gameweeks and new arrivals are complete.
+        ours = [p for p in squad if p.team == TEAM]
+        for rows in pool.map(lambda p: parse_player_history(
+                fetch(client, HISTORY.format(player=p.fpl_id)), p, fixtures, season), ours):
+            store.save_player_matches(rows)
+    done = sorted(checked | {gw for gw in wanted if begun[gw]})
+    store.replace_snapshot("gameweeks", now, {"season": season, "checked": done})
+
+
+def _past_players(store: Store, client: httpx.Client, now: datetime) -> None:
+    held = store.player_seasons()
+    first = int(current_season(store, now)[:2]) + 2000
+    wanted = [y for y in range(FIRST_PLAYER_SEASON, first) if season_code(datetime(y, 8, 1).date()) not in held]
+
+    def get(year: int) -> None:
+        folder = f"{year}-{(year + 1) % 100:02d}"
+        merged, raw = (fetch(client, PAST.format(season=folder, file=f)) for f in (PAST_MATCHES, PAST_IDS))
+        store.save_player_matches(parse_past_players(merged, raw, season_code(datetime(year, 8, 1).date())))
+
+    with ThreadPoolExecutor(4) as pool:
+        for future in [pool.submit(get, y) for y in wanted]:
+            future.result()
+
+
+def _awaiting_players(store: Store, season: str, now: datetime) -> bool:
+    """A United match has just finished and its player numbers are not in yet."""
+    recent = [f for f in store.fixtures(season) if f.finished and TEAM in (f.home, f.away) and f.kickoff
+              and now - f.kickoff < timedelta(hours=24)]
+    held = {m.kickoff for m in store.player_matches(season, TEAM)} if recent else set()
+    return any(f.kickoff not in held for f in recent)
+
+
+_JOBS = {"fpl": _fpl, "football_data": _football_data, "table": _table, "scores": _scores, "players": _players,
+         "past_players": _past_players}
 
 
 def _explain(e: Exception) -> str:
@@ -114,8 +173,10 @@ def run_due(store: Store, client: httpx.Client, now: datetime) -> list[str]:
     """Run each overdue job once. A failure is recorded and never stops the others."""
     ran = []
     for name, job in _JOBS.items():
-        live = is_live(store.fixtures(current_season(store, now)), now)
-        if not due(name, store.job(name), now, live):
+        season = current_season(store, now)
+        urgent = {"scores": lambda: is_live(store.fixtures(season), now),
+                  "players": lambda: _awaiting_players(store, season, now)}.get(name, lambda: False)()
+        if not due(name, store.job(name), now, urgent):
             continue
         ran.append(name)
         try:

@@ -3,7 +3,7 @@ name = "united-command-centre"
 version = "0.1.0"
 description = "A personal, always-updating Manchester United analytics platform"
 requires-python = ">=3.13"
-dependencies = ["numpy", "scipy", "httpx", "fastapi", "uvicorn", "jinja2", "tzdata"]
+dependencies = ["numpy", "scipy", "httpx", "fastapi", "uvicorn", "jinja2", "tzdata", "scikit-learn"]
 
 [project.optional-dependencies]
 dev = ["pytest", "pytest-xdist"]

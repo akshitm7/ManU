@@ -42,8 +42,62 @@ class World:
             self.fixtures.append(dict(
                 id=n + 1, kickoff_time=when.isoformat(), team_h=home + 1, team_a=away + 1,
                 team_h_score=hg if done else None, team_a_score=ag if done else None, finished_provisional=done))
+        self.elements = [
+            dict(id=t * 100 + i, code=10000 + t * 100 + i, web_name=f"P{t}-{i}", element_type=kind, team=t, status="a",
+                 chance_of_playing_next_round=None, news="", news_added=None)
+            for t in range(1, 21) for i, kind in enumerate((1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4))]
+        united = [e for e in self.elements if e["team"] == NAMES.index("Man United") + 1]
+        since = "2026-12-20T12:00:00Z"
+        for i, changes in {
+            0: dict(web_name="Lammens"),
+            1: dict(web_name="Bayindir", status="u", chance_of_playing_next_round=0, news="Has joined Celta Vigo on loan"),
+            2: dict(web_name="Yoro", status="i", chance_of_playing_next_round=0, news="Hamstring injury - Unknown return date"),
+            6: dict(web_name="B.Fernandes"),
+            9: dict(web_name="Šeško"),
+            10: dict(web_name="Cunha", status="d", chance_of_playing_next_round=75, news="Knock - 75% chance of playing"),
+        }.items():
+            united[i].update(changes, news_added=since if "news" in changes else None)
         self.broken = {}
         self.calls = []
+
+    def gameweek(self):
+        return max(n // 10 + 1 for n, f in enumerate(self.fixtures) if f["finished_provisional"])
+
+    def appearances(self, f):
+        """Everyone except the reserve goalkeeper plays; the numbers depend only on the match and player."""
+        if not f["finished_provisional"]:
+            return []
+        rows = []
+        for e in self.elements:
+            if e["team"] in (f["team_h"], f["team_a"]) and e["id"] % 100 != 1:
+                rng = np.random.default_rng([f["id"], e["id"]])
+                goal = int(rng.random() < 0.05 * e["element_type"])
+                rows.append(dict(
+                    element=e["id"], fixture=f["id"], was_home=e["team"] == f["team_h"], minutes=90, starts=1,
+                    kickoff_time=f["kickoff_time"], bps=int(rng.normal(14, 6)) + 20 * goal, goals_scored=goal, assists=0,
+                    expected_goals=f"{rng.random() * 0.1 * e['element_type']:.2f}", expected_assists="0.10",
+                    saves=3 if e["element_type"] == 1 else 0, goals_conceded=1, expected_goals_conceded="1.20",
+                    tackles=int(rng.poisson(1.5)), recoveries=int(rng.poisson(4)),
+                    clearances_blocks_interceptions=int(rng.poisson(3))))
+        return rows
+
+    def past(self, url):
+        """Ten rounds of an earlier season with the same players."""
+        if "players_raw" in url:
+            return ("id,code,web_name\n" + "\n".join(f"{e['id']},{e['code']},{e['web_name']}" for e in self.elements)).encode()
+        year = int(url.split("/data/")[1][:4])
+        lines = ["name,position,team,element,fixture,was_home,kickoff_time,minutes,starts,bps,goals_scored,assists,"
+                 "expected_goals,expected_assists,saves,goals_conceded,expected_goals_conceded"]
+        by_id = {e["id"]: e for e in self.elements}
+        for n, f in enumerate(self.fixtures[:100]):
+            when = datetime(year, 9, 1, 14, tzinfo=timezone.utc) + timedelta(days=7 * (n // 10))
+            for r in self.appearances({**f, "id": year * 1000 + f["id"]}):
+                e = by_id[r["element"]]
+                lines.append(f"{e['web_name']},{('GK', 'DEF', 'MID', 'FWD')[e['element_type'] - 1]},"
+                             f"{_CLUBS[NAMES[e['team'] - 1]][0]},{e['id']},{f['id']},{r['was_home']},"
+                             f"{when:%Y-%m-%dT%H:%M:%SZ},90,1,{r['bps']},{r['goals_scored']},0,{r['expected_goals']},0.10,"
+                             f"{r['saves']},1,1.20")
+        return "\n".join(lines).encode()
 
     def handler(self, request):
         url = str(request.url)
@@ -55,9 +109,24 @@ class World:
                 return response
         if "football-data" in url:
             return httpx.Response(200, content=self.csv(url))
+        if "vaastav" in url:
+            return httpx.Response(200, content=self.past(url))
         if "bootstrap" in url:
-            return httpx.Response(200, json={"teams": [
-                {"id": i + 1, "name": _CLUBS[n][0]} for i, n in enumerate(NAMES)]})
+            return httpx.Response(200, json={
+                "teams": [{"id": i + 1, "name": _CLUBS[n][0]} for i, n in enumerate(NAMES)],
+                "elements": self.elements,
+                "events": [{"id": g, "finished": g < 18, "data_checked": g < 18, "is_current": g == self.gameweek()}
+                           for g in range(1, 39)]})
+        if "/live/" in url:
+            gw = int(url.split("/event/")[1].split("/")[0])
+            return httpx.Response(200, json={"elements": [
+                {"id": r["element"], "stats": r, "explain": [{"fixture": r["fixture"]}]}
+                for f in self.fixtures[(gw - 1) * 10:gw * 10] for r in self.appearances(f)]})
+        if "element-summary" in url:
+            pid = int(url.rstrip("/").split("/")[-1])
+            return httpx.Response(200, json={"history": [
+                r for f in self.fixtures if pid // 100 in (f["team_h"], f["team_a"])
+                for r in self.appearances(f) if r["element"] == pid]})
         if "fantasy" in url:
             return httpx.Response(200, json=self.fixtures)
         if "standings" in url:

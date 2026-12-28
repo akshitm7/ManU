@@ -46,7 +46,7 @@ class LiveScore:
     clock: str  # minutes played, or the reason a match is off
 
 
-def _strict[**P, T](parse: Callable[P, T]) -> Callable[P, T]:
+def strict[**P, T](parse: Callable[P, T]) -> Callable[P, T]:
     """Turn any surprise in the content into BadPayload."""
     @wraps(parse)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
@@ -77,7 +77,7 @@ def _number(text: str | None) -> float | None:
     return float(text) if text and text.strip() else None
 
 
-@_strict
+@strict
 def parse_football_data(raw: bytes, season: str) -> list[Match]:
     rows = csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
     matches = []
@@ -95,7 +95,7 @@ def parse_football_data(raw: bytes, season: str) -> list[Match]:
     return matches
 
 
-@_strict
+@strict
 def parse_fpl_fixtures(fixtures: bytes, bootstrap: bytes) -> list[Fixture]:
     names = {t["id"]: canonical("fpl", t["name"]) for t in json.loads(bootstrap)["teams"]}
     parsed = []
@@ -110,7 +110,7 @@ def parse_fpl_fixtures(fixtures: bytes, bootstrap: bytes) -> list[Fixture]:
     return parsed
 
 
-@_strict
+@strict
 def parse_espn_table(raw: bytes) -> dict[str, Standing]:
     table = {}
     for entry in json.loads(raw)["children"][0]["standings"]["entries"]:
@@ -122,7 +122,7 @@ def parse_espn_table(raw: bytes) -> dict[str, Standing]:
     return table
 
 
-@_strict
+@strict
 def parse_espn_scores(raw: bytes) -> list[LiveScore]:
     scores = []
     for event in json.loads(raw)["events"]:

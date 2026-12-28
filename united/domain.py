@@ -67,3 +67,8 @@ def canonical(source: str, name: str) -> str:
         return _LOOKUP[source][name]
     except KeyError:
         raise UnknownTeam(f"{source} sent an unknown club: {name}") from None
+
+
+def past_club(name: str) -> str:
+    """FPL's name for a club in an earlier season. Clubs since relegated already match, bar one."""
+    return "Sheffield United" if name == "Sheffield Utd" else _LOOKUP["fpl"].get(name, name)

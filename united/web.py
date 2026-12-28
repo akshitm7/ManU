@@ -22,7 +22,8 @@ from united.strength import fit
 
 HERE = Path(__file__).parent
 SOURCES = {"fpl": "Fixtures and results", "scores": "Live scores", "table": "Official table",
-           "football_data": "Past results, odds and expected goals"}
+           "football_data": "Past results, odds and expected goals", "players": "Player stats",
+           "past_players": "Past player stats"}
 GOAL_NAMES = {"survival": "Survival", "top_half": "Top half", "top4": "Top four"}
 OUT_OF_DATE = timedelta(hours=3)
 LIVE_FOR = timedelta(minutes=10)

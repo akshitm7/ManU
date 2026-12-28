@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from united.domain import Fixture, Match
+from united.players import PlayerMatch, SquadPlayer
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS matches (
@@ -19,6 +20,13 @@ CREATE TABLE IF NOT EXISTS fixtures (
 CREATE TABLE IF NOT EXISTS deductions (season TEXT, team TEXT, points INT, PRIMARY KEY (season, team));
 CREATE TABLE IF NOT EXISTS snapshots (id INTEGER PRIMARY KEY, kind TEXT, made_at TEXT, payload TEXT);
 CREATE INDEX IF NOT EXISTS snapshots_kind ON snapshots (kind, id);
+CREATE TABLE IF NOT EXISTS player_matches (
+    season TEXT, code INT, name TEXT, position TEXT, team TEXT, opponent TEXT, home INT, kickoff TEXT, minutes INT,
+    started INT, bps INT, goals INT, assists INT, xg REAL, xa REAL, saves INT, conceded INT, xg_conceded REAL,
+    tackles INT, recoveries INT, clearances INT, PRIMARY KEY (season, code, opponent, home));
+CREATE TABLE IF NOT EXISTS squad (
+    code INT PRIMARY KEY, fpl_id INT, name TEXT, position TEXT, team TEXT, status TEXT, chance REAL, news TEXT,
+    news_at TEXT);
 CREATE TABLE IF NOT EXISTS jobs (name TEXT PRIMARY KEY, last_attempt TEXT, last_success TEXT, error TEXT);
 """
 
@@ -101,6 +109,34 @@ class Store:
     def deductions(self, season: str) -> dict[str, int]:
         with self._db() as db:
             return dict(db.execute("SELECT team, points FROM deductions WHERE season = ?", (season,)))
+
+    def save_player_matches(self, rows: list[PlayerMatch]) -> None:
+        values = [tuple(_iso(v) if isinstance(v, datetime) else v for v in vars(r).values()) for r in rows]
+        with self._db() as db:
+            db.executemany(f"INSERT OR REPLACE INTO player_matches VALUES ({','.join('?' * 21)})", values)
+
+    def player_matches(self, season: str | None = None, team: str | None = None) -> list[PlayerMatch]:
+        """Appearances, oldest first."""
+        with self._db() as db:
+            rows = db.execute(
+                "SELECT * FROM player_matches WHERE (?1 IS NULL OR season = ?1) AND (?2 IS NULL OR team = ?2) "
+                "ORDER BY kickoff, code", (season, team)).fetchall()
+        return [PlayerMatch(*r[:6], bool(r[6]), _time(r[7]), r[8], bool(r[9]), *r[10:]) for r in rows]
+
+    def player_seasons(self) -> set[str]:
+        with self._db() as db:
+            return {r[0] for r in db.execute("SELECT DISTINCT season FROM player_matches")}
+
+    def save_squad(self, players: list[SquadPlayer]) -> None:
+        rows = [(*list(vars(p).values())[:-1], _iso(p.news_at)) for p in players]
+        with self._db() as db:
+            db.execute("DELETE FROM squad")
+            db.executemany("INSERT INTO squad VALUES (?,?,?,?,?,?,?,?,?)", rows)
+
+    def squad(self, team: str | None = None) -> list[SquadPlayer]:
+        with self._db() as db:
+            rows = db.execute("SELECT * FROM squad WHERE ?1 IS NULL OR team = ?1 ORDER BY code", (team,)).fetchall()
+        return [SquadPlayer(*r[:8], _time(r[8])) for r in rows]
 
     def add_snapshot(self, kind: str, made_at: datetime, payload: dict) -> None:
         with self._db() as db:

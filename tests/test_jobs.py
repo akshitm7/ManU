@@ -16,17 +16,17 @@ def ago(**kw):
 
 
 def test_when_jobs_are_due():
-    assert due("fpl", JobState(None, None, None), NOW, live=False)
-    assert not due("fpl", ago(minutes=14), NOW, live=False) and due("fpl", ago(minutes=15), NOW, live=False)
-    assert not due("scores", ago(minutes=2), NOW, live=False) and due("scores", ago(minutes=2), NOW, live=True)
+    assert due("fpl", JobState(None, None, None), NOW, urgent=False)
+    assert not due("fpl", ago(minutes=14), NOW, urgent=False) and due("fpl", ago(minutes=15), NOW, urgent=False)
+    assert not due("scores", ago(minutes=2), NOW, urgent=False) and due("scores", ago(minutes=2), NOW, urgent=True)
     failed = JobState(NOW - timedelta(minutes=5), NOW - timedelta(minutes=5, seconds=1), "offline")
-    assert due("football_data", failed, NOW, live=False)
-    assert due("fpl", ago(hours=-3), NOW, live=False)  # the laptop clock was corrected backwards
+    assert due("football_data", failed, NOW, urgent=False)
+    assert due("fpl", ago(hours=-3), NOW, urgent=False)  # the laptop clock was corrected backwards
 
 
 def test_first_run_collects_everything(empty, client, world):
     store = empty
-    assert set(run_due(store, client, NOW)) == {"fpl", "table", "scores", "football_data"}
+    assert set(run_due(store, client, NOW)) == {"fpl", "table", "scores", "football_data", "players", "past_players"}
     odds = [s for s in store.snapshots("odds") if not s["reconstructed"]]
     assert len(odds) == 1 and odds[0]["played"] == united_played(world)
     assert sum(odds[0]["positions"]["Man United"]) == pytest.approx(1)
