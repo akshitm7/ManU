@@ -33,6 +33,7 @@ class World:
         half = round_robin(20)
         rounds = half + [[(a, h) for h, a in r] for r in half]
         pairs = [pair for r in rounds for pair in r]
+        self.fixtures = []
         for n, (home, away) in enumerate(pairs):
             done = n < 170
             when = datetime(2026, 8, 21, 19, tzinfo=timezone.utc) + timedelta(days=n // 10 * 7) if done else \

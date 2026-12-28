@@ -66,6 +66,18 @@ def walk_forward(matches: list[Match], season: str, cfg: ModelConfig) -> list[Pr
     return preds
 
 
+def live_predictions(store) -> list[Prediction]:
+    """Predictions this app froze before kick-off, joined to what then happened."""
+    matches = store.matches()
+    results = {(m.season, m.home, m.away): m for m in matches if m.division == "E0"}
+    preds = []
+    for p in store.snapshots("prediction"):
+        m = results.get((p["season"], p["home"], p["away"]))
+        if m:
+            preds.append(Prediction(m, tuple(p["probs"]), fair(m.odds), baseline(matches, m.season)))
+    return preds
+
+
 def _losses(preds: list[Prediction], which: str) -> np.ndarray:
     return np.array([-np.log(max(getattr(p, which)[_result(p.match)], 1e-12)) for p in preds])
 

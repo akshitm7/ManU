@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block hero %}
+{% if match %}
+  <h1>{{ match.opponent }} {{ match.venue }}</h1>
+  {% if live %}
+  <p class="score"><b>{{ live.home }} {{ live.home_goals }}–{{ live.away_goals }} {{ live.away }}</b> <span>{{ "Full time" if live.state == "post" else live.clock }}</span></p>
+  {% endif %}
+  <p class="when">{{ match.when }}</p>
+  {% if match.probs %}
+  <div class="split" role="img" aria-label="{% if live %}Before kick-off: {% endif %}win {{ match.probs.Win|percent }}, draw {{ match.probs.Draw|percent }}, lose {{ match.probs.Lose|percent }}">
+    {% for name, p in match.probs.items() %}
+    <div class="{{ name|lower }}" style="flex-grow:{{ '%.4f'|format(p) }}"><i></i><strong>{{ p|percent }}</strong><span>{{ name }}</span></div>
+    {% endfor %}
+  </div>
+  {% if live %}<p class="when">These chances are from before kick-off.</p>{% endif %}
+  {% endif %}
+{% else %}
+  <h1>Season finished</h1><p class="when">United ended with {{ points }} points in position {{ place }}.</p>
+{% endif %}
+{% endblock %}
+{% block main %}
+<div class="columns">
+<div>
+  <section>
+    <h2>{% if match %}What this match is worth{% else %}How it ended{% endif %}</h2>
+    <table class="worth">
+      <thead><tr><td></td>{% for g in goals.values() %}<th scope="col">{{ g }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        <tr class="now"><th scope="row">{{ "Final" if over else "Now" }}</th>{% for g in goals %}<td>{{ latest.chances[g]|percent(over) }}</td>{% endfor %}</tr>
+        {% if match and match.swing %}{% for name, c in match.swing.items() if c %}
+        <tr><th scope="row">{{ name }}</th>{% for g in goals %}<td>{{ c[g]|percent }}</td>{% endfor %}</tr>
+        {% endfor %}{% endif %}
+      </tbody>
+    </table>
+    {% if match %}<p class="note">Each row shows the season odds if this match ends that way.</p>{% endif %}
+  </section>
+  <section>
+    <h2>Last five</h2>
+    {% if recent %}
+    <table class="recent">
+      <thead><tr><th scope="col">Match</th><th scope="col">Score</th><th scope="col">Expected goals</th></tr></thead>
+      <tbody>{% for r in recent %}
+        <tr><th scope="row">{{ r.opponent }} <small>{{ r.venue }}</small></th><td><b>{{ r.score }}</b> <small>{{ r.result }}</small></td>
+        <td>{% if r.xg %}{{ "%.1f"|format(r.xg[0]) }}–{{ "%.1f"|format(r.xg[1]) }}{% else %}<small>Not published yet</small>{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+    <p class="note">United's numbers come first. Expected goals measure the quality of chances.</p>
+    {% else %}<p>No matches played yet this season.</p>{% endif %}
+  </section>
+</div>
+<section>
+  <h2>The table, and where United could finish</h2>
+  <table class="ladder">
+    <thead><tr><th scope="col"><span class="sr">Position</span></th><th scope="col">Now</th><th scope="col">Played</th><th scope="col">Points</th><th scope="col">Chance United finish here</th></tr></thead>
+    <tbody>{% for l in ladder %}
+      <tr class="{% if l.row.team == team %}us{% endif %}{% if l.place in (4, 17) %} cut{% endif %}">
+        <td>{{ l.place }}</td><th scope="row">{{ l.row.team }}</th><td>{{ l.row.played }}</td><td>{{ l.row.points }}</td>
+        <td><div class="bar"><i style="width:{{ '%.1f'|format(l.width * 0.78) }}%"></i><span>{{ l.chance|percent(over) }}</span></div></td>
+      </tr>{% endfor %}
+    </tbody>
+  </table>
+  <p class="note">Lines mark the top four and the relegation places. Teams level on points, goal difference and goals are separated at random; head-to-head is not modelled.</p>
+</section>
+</div>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Season odds, United command centre{% endblock %}
+{% block hero %}
+<h1>{{ latest.chances.survival|percent(over) }} to stay up</h1>
+<p class="when">{{ "%.0f"|format(latest.expected_points[team]) }} points expected. From 20,000 simulated versions of the season.</p>
+{% endblock %}
+{% block main %}
+<section>
+  <h2>How the odds have moved</h2>
+  <div class="charts">
+  {% for c in charts %}
+    <figure data-chart>
+      <figcaption><b>{{ c.name }}</b> <span data-readout data-default="{{ c.now }} now">{{ c.now }} now</span></figcaption>
+      <svg viewBox="0 0 320 130" role="img" aria-label="{{ c.name }} chance after each match, currently {{ c.now }}">
+        {% for y, t in [(12, "100%"), (65, "50%"), (118, "0%")] %}<line x1="10" x2="310" y1="{{ y }}" y2="{{ y }}" class="grid"/><text x="10" y="{{ y - 3 }}">{{ t }}</text>{% endfor %}
+        <polyline points="{{ c.line }}"/>
+        {% for d in c.dots %}<circle cx="{{ d.x }}" cy="{{ d.y }}" r="{{ 4 if d.real else 2.5 }}" class="{{ 'real' if d.real else 'rebuilt' }}" data-text="{{ d.text }} after {{ d.after }} matches"/>{% endfor %}
+      </svg>
+    </figure>
+  {% endfor %}
+  </div>
+  <p class="note">Reconstructed points (small, hollow) were worked out later, using only results known at the time. Solid points were recorded live.</p>
+</section>
+{% if picks %}
+<section>
+  <h2>What if</h2>
+  <p>Pick results for United's remaining matches and the rest of the season is simulated again.</p>
+  <div class="whatif">
+    <form id="what-if">
+      {% for p in picks %}
+      <fieldset{% if loop.index > 6 %} class="extra" hidden{% endif %}><legend>{{ p.opponent }} <small>{{ p.venue }}</small></legend>
+        {% for name in ("Win", "Draw", "Lose") %}<label><input type="radio" name="{{ p.id }}" value="{{ p.codes[name] }}"><span>{{ name }}</span></label>{% endfor %}
+      </fieldset>
+      {% endfor %}
+      <p>{% if picks|length > 6 %}<button type="button" id="more">Show all {{ picks|length }} matches</button>{% endif %} <button type="reset">Clear picks</button></p>
+    </form>
+    <div aria-live="polite">
+    <table class="worth" id="what-if-result">
+      <thead><tr><td></td><th scope="col">Now</th><th scope="col">With your picks</th></tr></thead>
+      <tbody>{% for g, name in goals.items() %}<tr><th scope="row">{{ name }}</th><td>{{ latest.chances[g]|percent }}</td><td data-goal="{{ g }}">{{ latest.chances[g]|percent }}</td></tr>{% endfor %}
+      <tr><th scope="row">Expected points</th><td>{{ "%.0f"|format(latest.expected_points[team]) }}</td><td data-goal="points">{{ "%.0f"|format(latest.expected_points[team]) }}</td></tr></tbody>
+    </table>
+    <p class="note" id="what-if-status">No picks yet.</p>
+    </div>
+  </div>
+</section>
+{% endif %}
+<section>
+  <h2>Where every club could finish</h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="Finishing position chances for every club">
+  <table class="grid20">
+    <thead><tr><th scope="col">Club</th><th scope="col"><abbr title="Expected points">Pts</abbr></th>{% for i in range(1, 21) %}<th scope="col">{{ i }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for r in everyone %}<tr{% if r.team == team %} class="us"{% endif %}><th scope="row">{{ r.team }}</th><td>{{ "%.0f"|format(r.points) }}</td>
+      {% for p in r.positions %}<td{% if p >= 0.005 %} style="background:rgb(196 22 28 / {{ '%.2f'|format([p * 1.6, 1]|min) }})"{% if p > 0.33 %} class="deep"{% endif %}{% endif %}>{% if p >= 0.005 %}{{ "%.0f"|format(p * 100) if p >= 0.01 else "<1" }}{% else %}<span class="sr">{{ p|percent(over) }}</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="note">Percent chance of each position, ordered by expected points. Blank means under 0.5%.</p>
+</section>
+{% endblock %}

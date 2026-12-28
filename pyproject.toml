@@ -21,3 +21,4 @@ united = ["templates/*", "static/*", "backtest.json"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-n 4"
+filterwarnings = ["ignore:Using .httpx. with"]

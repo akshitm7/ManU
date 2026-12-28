@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Accuracy, United command centre{% endblock %}
+{% macro row(name, a) %}<tr><th scope="row">{{ name }}</th><td>{{ a.n }}</td><td>{{ "%.3f"|format(a.log_loss) }}</td><td>{{ "%.3f"|format(a.bookmaker_log_loss) }}</td><td>{{ "%.3f"|format(a.baseline_log_loss) }}</td></tr>{% endmacro %}
+{% block hero %}
+{% set h = backtest.held_out %}
+<h1>{% if h.log_loss < h.bookmaker_log_loss %}Ahead of the bookmakers{% elif h.log_loss < h.baseline_log_loss %}Better than guessing, behind the bookmakers{% else %}No better than guessing{% endif %}</h1>
+<p class="when">Tested on all {{ h.n }} matches of 2025/26, a season the model's settings never saw.</p>
+{% endblock %}
+{% block main %}
+<section>
+  <h2>Predictions this app made before kick-off</h2>
+  {% if live %}
+  <p>{{ live.n }} match{{ "es" if live.n != 1 }} scored so far{% if live.n < 100 %}. Too few to judge yet; around 100 is a fair start{% endif %}.</p>
+  <div class="scroll"><table class="worth wide"><thead><tr><td></td><th scope="col">Matches</th><th scope="col">Model</th><th scope="col">Bookmakers</th><th scope="col">Averages</th></tr></thead><tbody>{{ row("Live", live) }}</tbody></table></div>
+  {% else %}<p>None scored yet. The app locks in each prediction up to 48 hours before kick-off and scores it once the result and bookmaker odds are published.{% if waiting %} {{ waiting }} waiting for a result.{% endif %}</p>{% endif %}
+</section>
+<section>
+  <h2>Tests on past matches</h2>
+  <div class="scroll"><table class="worth wide">
+    <thead><tr><td></td><th scope="col">Matches</th><th scope="col">Model</th><th scope="col">Bookmakers</th><th scope="col">Averages</th></tr></thead>
+    <tbody>{{ row("2025/26, held out", backtest.held_out) }}{{ row("2026/27, first half", backtest.this_season) }}</tbody>
+  </table></div>
+  <p class="note">The score is log loss: the penalty for giving the real result a low chance. Lower is better. "Averages" always guesses how often home wins, draws and away wins usually happen.</p>
+</section>
+<section class="prose">
+  <h2>How it works</h2>
+  <p>The model rates every club's attack and defence from Premier League and Championship results since 2021. A result counts half as much after {{ "%.0f"|format(backtest.chosen.half_life_days) }} days. It then plays out the remaining matches 20,000 times, varying the ratings each time because they are uncertain.</p>
+  <p>It does not know about injuries, transfers or a new manager yet. Expected goals are shown on the first page but left out of the model: they are only available here for this season and did not clearly improve it.</p>
+</section>
+{% endblock %}
