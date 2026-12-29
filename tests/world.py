@@ -73,7 +73,8 @@ class World:
                 rng = np.random.default_rng([f["id"], e["id"]])
                 goal = int(rng.random() < 0.05 * e["element_type"])
                 rows.append(dict(
-                    element=e["id"], fixture=f["id"], was_home=e["team"] == f["team_h"], minutes=90, starts=1,
+                    element=e["id"], fixture=f["id"], was_home=e["team"] == f["team_h"], minutes=90, starts=1, yellow_cards=0, red_cards=0,
+                    own_goals=0, penalties_missed=0,
                     kickoff_time=f["kickoff_time"], bps=int(rng.normal(14, 6)) + 20 * goal, goals_scored=goal, assists=0,
                     expected_goals=f"{rng.random() * 0.1 * e['element_type']:.2f}", expected_assists="0.10",
                     saves=3 if e["element_type"] == 1 else 0, goals_conceded=1, expected_goals_conceded="1.20",
@@ -87,7 +88,8 @@ class World:
             return ("id,code,web_name\n" + "\n".join(f"{e['id']},{e['code']},{e['web_name']}" for e in self.elements)).encode()
         year = int(url.split("/data/")[1][:4])
         lines = ["name,position,team,element,fixture,was_home,kickoff_time,minutes,starts,bps,goals_scored,assists,"
-                 "expected_goals,expected_assists,saves,goals_conceded,expected_goals_conceded"]
+                 "expected_goals,expected_assists,saves,goals_conceded,expected_goals_conceded,yellow_cards,red_cards,"
+                 "own_goals,penalties_missed"]
         by_id = {e["id"]: e for e in self.elements}
         for n, f in enumerate(self.fixtures[:100]):
             when = datetime(year, 9, 1, 14, tzinfo=timezone.utc) + timedelta(days=7 * (n // 10))
@@ -96,7 +98,7 @@ class World:
                 lines.append(f"{e['web_name']},{('GK', 'DEF', 'MID', 'FWD')[e['element_type'] - 1]},"
                              f"{_CLUBS[NAMES[e['team'] - 1]][0]},{e['id']},{f['id']},{r['was_home']},"
                              f"{when:%Y-%m-%dT%H:%M:%SZ},90,1,{r['bps']},{r['goals_scored']},0,{r['expected_goals']},0.10,"
-                             f"{r['saves']},1,1.20")
+                             f"{r['saves']},1,1.20,0,0,0,0")
         return "\n".join(lines).encode()
 
     def handler(self, request):

@@ -93,9 +93,10 @@ def add_player_pages(app: FastAPI, store: Store, clock: Callable[[], datetime], 
                 reviews = [review(m, f, forecasts.get(f.id), marks) for m in ours]
                 reviews.sort(key=lambda r: (r["gap"] is None, -abs(r["gap"] or 0)))
                 break
+        featured = {m.code for m in rows}
         return show(request, "players", upcoming=upcoming and {
             "opponent": opponent_of(upcoming), "venue": "at home" if upcoming.home == TEAM else "away"},
-            expected=expected, out=absences(store), reviews=reviews, last=last and opponent_of(last),
+            groups=[[r for r in expected if (r["player"].code in featured) == yes] for yes in (True, False)], out=absences(store), reviews=reviews, last=last and opponent_of(last),
             missing=missing_share(store.squad(TEAM), rows, TEAM, clock()))
 
     @app.get("/players/{code}")

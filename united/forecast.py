@@ -126,6 +126,10 @@ def reasons(m: PlayerMatch, e: Expected, rating: float) -> list[str]:
             found.append((12, "Kept a clean sheet"))
         elif m.conceded >= 2:
             found.append((-4 * m.conceded, f"{m.conceded} goals conceded while on the pitch"))
+    for count, size, text in ((m.red, 9, "Sent off"), (m.own_goals, 6, "Own goal"),
+                              (m.penalties_missed, 6, "Missed a penalty"), (m.yellow, 3, "Yellow card")):
+        if count:
+            found.append((-size * count, text))
     for stat, size in (("tackles", 2.0), ("saves", 2.0), ("clearances", 1.0), ("recoveries", 0.7)):
         actual = getattr(m, stat)
         if actual is None or (stat == "saves" and m.position != "GK"):

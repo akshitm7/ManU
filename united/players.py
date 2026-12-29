@@ -41,6 +41,10 @@ class PlayerMatch:
     tackles: int | None = None  # these three are published from 2025/26
     recoveries: int | None = None
     clearances: int | None = None
+    yellow: int = 0
+    red: int = 0
+    own_goals: int = 0
+    penalties_missed: int = 0
 
 
 @dataclass(frozen=True)
@@ -62,7 +66,9 @@ def _numbers(r: dict) -> dict:
         minutes=int(r["minutes"]), started=bool(int(r["starts"])), bps=int(r["bps"]), goals=int(r["goals_scored"]),
         assists=int(r["assists"]), xg=float(r["expected_goals"]), xa=float(r["expected_assists"]),
         saves=int(r["saves"]), conceded=int(r["goals_conceded"]), xg_conceded=float(r["expected_goals_conceded"]),
-        tackles=count("tackles"), recoveries=count("recoveries"), clearances=count("clearances_blocks_interceptions"))
+        tackles=count("tackles"), recoveries=count("recoveries"), clearances=count("clearances_blocks_interceptions"),
+        yellow=int(r["yellow_cards"]), red=int(r["red_cards"]), own_goals=int(r["own_goals"]),
+        penalties_missed=int(r["penalties_missed"]))
 
 
 @strict

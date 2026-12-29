@@ -109,3 +109,20 @@ def test_no_forecast_is_stated(store, client, world):
     db.close()
     run_due(store, client, KICKOFF + timedelta(hours=2))
     assert "No forecast recorded" in browse(store, KICKOFF + timedelta(hours=2)).get(f"/players/{bruno}").text
+
+
+def test_players_yet_to_feature_are_folded_away(store):
+    """A new arrival is still listed, but not among those who have played."""
+    from dataclasses import replace
+    squad = store.squad()
+    new = replace(next(p for p in squad if p.name == "Šeško"), code=77, fpl_id=77, name="Newcomer")
+    store.save_squad(squad + [new])
+    from united.jobs import _forecast_players
+    _forecast_players(store, NOW)
+    main, folded = browse(store).get("/players").text.split("<details", 1)
+    assert "Newcomer" in folded and "Newcomer" not in main and "B.Fernandes" in main
+
+
+def test_match_without_reasons_says_so(client_, store):
+    page = client_.get(f"/players/{code(store, 'B.Fernandes')}").text
+    assert "Nothing unusual" in page

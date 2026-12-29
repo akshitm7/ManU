@@ -23,7 +23,8 @@ CREATE INDEX IF NOT EXISTS snapshots_kind ON snapshots (kind, id);
 CREATE TABLE IF NOT EXISTS player_matches (
     season TEXT, code INT, name TEXT, position TEXT, team TEXT, opponent TEXT, home INT, kickoff TEXT, minutes INT,
     started INT, bps INT, goals INT, assists INT, xg REAL, xa REAL, saves INT, conceded INT, xg_conceded REAL,
-    tackles INT, recoveries INT, clearances INT, PRIMARY KEY (season, code, kickoff));
+    tackles INT, recoveries INT, clearances INT, yellow INT, red INT, own_goals INT, penalties_missed INT,
+    PRIMARY KEY (season, code, kickoff));
 CREATE TABLE IF NOT EXISTS squad (
     code INT PRIMARY KEY, fpl_id INT, name TEXT, position TEXT, team TEXT, status TEXT, chance REAL, news TEXT,
     news_at TEXT);
@@ -113,7 +114,7 @@ class Store:
     def save_player_matches(self, rows: list[PlayerMatch]) -> None:
         values = [tuple(_iso(v) if isinstance(v, datetime) else v for v in vars(r).values()) for r in rows]
         with self._db() as db:
-            db.executemany(f"INSERT OR REPLACE INTO player_matches VALUES ({','.join('?' * 21)})", values)
+            db.executemany(f"INSERT OR REPLACE INTO player_matches VALUES ({','.join('?' * 25)})", values)
 
     def player_matches(self, season: str | None = None, team: str | None = None) -> list[PlayerMatch]:
         """Appearances, oldest first."""

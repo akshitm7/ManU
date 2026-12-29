@@ -28,10 +28,10 @@
       <tr><th scope="row">{{ r.opponent }} <small>{{ r.venue }}, {{ r.score }}, {{ r.minutes }} min</small></th>
       <td>{% if r.expected %}{{ "%.1f"|format(r.expected.rating) }}{% if r.reconstructed %}<sup>*</sup>{% endif %}{% else %}<small>No forecast recorded</small>{% endif %}</td>
       <td>{% if r.actual is not none %}<b>{{ "%.1f"|format(r.actual) }}</b>{% else %}<small>Not rated</small>{% endif %}</td>
-      <td>{% if r.gap is not none %}{{ "%+.1f"|format(r.gap) }}{% endif %}</td><td>{{ r.reasons|join("; ") }}</td></tr>
+      <td>{% if r.gap is not none %}{{ "%+.1f"|format(r.gap) }}{% endif %}</td><td>{% if r.reasons %}{{ r.reasons|join("; ") }}{% elif r.gap is not none %}<small>Nothing unusual in the published numbers</small>{% endif %}</td></tr>
     {% endfor %}</tbody>
   </table></div>
-  <p class="note">{% if matches|selectattr("reconstructed")|list %}* Reconstructed after the match, using only earlier data. {% endif %}Ratings are this app's own and can shift slightly as the season's normal scores become clearer.</p>
+  <p class="note">{% if matches|selectattr("reconstructed")|list %}* Reconstructed after the match, using only earlier data. {% endif %}Passing and positioning are not published in this data. Ratings are this app's own and can shift slightly as the season's normal scores become clearer.</p>
 </section>
 {% endif %}
 {% endblock %}

@@ -90,3 +90,10 @@ def test_at_most_three_reasons():
 def test_shipped_forecaster_beat_the_constant_on_the_held_out_season():
     report = json.loads(BACKTEST.read_text(encoding="utf-8"))["held_out"]
     assert report["model"] < report["constant"] and 0.7 < report["inside_range"] < 0.9
+
+
+def test_costly_moments_explain_a_poor_rating():
+    m = appearance(yellow=1, own_goals=1, tackles=2, recoveries=4, clearances=1)
+    assert reasons(m, expected(), 4.0) == ["Own goal", "Yellow card"]
+    assert reasons(appearance(red=1, penalties_missed=1), expected(), 3.0) == ["Sent off", "Missed a penalty"]
+    assert reasons(m, expected(), 8.0) == []

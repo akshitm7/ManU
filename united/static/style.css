@@ -65,6 +65,7 @@ main a { color: inherit; text-decoration-color: var(--red); text-underline-offse
 .range { position: relative; height: 1rem; background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; }
 .range i { position: absolute; top: .25rem; height: .5rem; background: var(--blush); }
 .range b { position: absolute; top: 0; width: 4px; height: 1rem; margin-left: -2px; background: var(--red); }
+details { margin-top: 1rem; } summary { cursor: pointer; padding: .5rem 0; }
 .news { list-style: none; margin: 0; padding: 0; } .news li { padding: .6rem 0; border-top: 1px solid var(--line); }
 .review { min-width: 44rem; } .review td:nth-child(2), .review td:nth-child(3), .review td:nth-child(4) { width: 6.5rem; } .review td:last-child { width: 40%; }
 .facts { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin: 0 0 1.5rem; } .facts dt { color: var(--soft); font-size: .875rem; } .facts dd { margin: 0; font-family: var(--display); font-size: 1.75rem; } .facts small { font-family: var(--text); }
