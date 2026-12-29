@@ -126,3 +126,10 @@ def test_players_yet_to_feature_are_folded_away(store):
 def test_match_without_reasons_says_so(client_, store):
     page = client_.get(f"/players/{code(store, 'B.Fernandes')}").text
     assert "Nothing unusual" in page
+
+
+@pytest.mark.parametrize("path", ["/", "/odds", "/players", "/players/{code}", "/accuracy"])
+def test_every_page_carries_the_current_version(client_, store, path):
+    """A page whose version differs from /api/state reloads itself, so a missing one reloads for ever."""
+    page = client_.get(path.format(code=code(store, "B.Fernandes"))).text
+    assert f'data-snapshot="{client_.get("/api/state").json()["snapshot"]}"' in page

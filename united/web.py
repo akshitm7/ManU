@@ -137,12 +137,16 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
         found = [s for s in store.snapshots("odds") if s["season"] == season]
         return sorted(found, key=lambda s: (s["as_of"], s["id"]))
 
+    def newest() -> int | None:
+        """The version of the odds. A page showing an older one reloads itself."""
+        return max((s["id"] for s in odds_snapshots() if not s["reconstructed"]), default=None)
+
     def show(request: Request, name: str, **values):
         now = clock()
         states = [{"name": label, "ago": ago(store.job(k).last_success, now), "error": store.job(k).error}
                   for k, label in SOURCES.items()]
         updated = store.job("fpl").last_success
-        base = {"sources": states, "updated": ago(updated, now), "page": name,
+        base = {"sources": states, "updated": ago(updated, now), "page": name, "snapshot": newest(),
                 "old": bool(updated and now - updated > OUT_OF_DATE)}
         return pages.TemplateResponse(request, f"{name}.html", base | values)
 
@@ -169,7 +173,7 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
         place = next(i for i, r in enumerate(rows, 1) if r.team == TEAM)
         return show(request, "home", match=match, live=_live(store, now), ladder=ladder, latest=latest, team=TEAM,
                     place=place, points=rows[place - 1].points, over=not any(not x.finished for x in fixtures),
-                    goals=GOAL_NAMES, out=absences(store), recent=_recent(store, season, fixtures), snapshot=latest["id"])
+                    goals=GOAL_NAMES, out=absences(store), recent=_recent(store, season, fixtures))
 
     @app.get("/odds")
     def season_odds(request: Request):
@@ -193,7 +197,7 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
         everyone.sort(key=lambda r: -r["points"])
         return show(request, "odds", latest=latest, picks=picks, everyone=everyone, team=TEAM, goals=GOAL_NAMES,
                     charts=[_chart([by_played[k] for k in sorted(by_played)], g) for g in GOAL_NAMES],
-                    over=not any(not f.finished for f in fixtures), snapshot=latest["id"])
+                    over=not any(not f.finished for f in fixtures))
 
     @app.get("/accuracy")
     def accuracy(request: Request):
@@ -204,8 +208,7 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
 
     @app.get("/api/state")
     def state():
-        live = [s["id"] for s in odds_snapshots() if not s["reconstructed"]]
-        return {"app": "united", "snapshot": live[-1] if live else None, "live": _live(store, clock())}
+        return {"app": "united", "snapshot": newest(), "live": _live(store, clock())}
 
     @app.post("/api/what-if")
     def what_if(picks: dict[int, Literal["H", "D", "A"]]):
@@ -213,12 +216,12 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
         fixtures = store.fixtures(season)
         if not picks.keys() <= {f.id for f in fixtures if not f.finished}:
             raise HTTPException(422, "Only matches that have not been played can be changed.")
-        live = [s["id"] for s in odds_snapshots() if not s["reconstructed"]]
-        if not live:
+        version = newest()
+        if version is None:
             raise HTTPException(409, "The odds are not ready yet.")
         with lock:
-            if fitted.get("id") != live[-1]:
-                fitted.update(id=live[-1], strengths=fit(history(store, season), clock(), MODEL))
+            if fitted.get("id") != version:
+                fitted.update(id=version, strengths=fit(history(store, season), clock(), MODEL))
             sim = simulate(fitted["strengths"], fixtures, store.deductions(season), SIMS, fixed=picks)
         result = chances(sim)
         return {"chances": result, "text": {k: percent(v) for k, v in result.items()},

@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/app.js" defer></script>
 </head>
-<body data-snapshot="{{ snapshot|default('') }}" data-page="{{ page }}">
+<body data-snapshot="{{ '' if snapshot is none else snapshot }}" data-page="{{ page }}">
 <header class="shirt">
   <nav class="wrap" aria-label="Main">
     {% for path, key, label in [("/", "home", "Next match"), ("/odds", "odds", "Season odds"), ("/players", "players", "Players"), ("/accuracy", "accuracy", "Accuracy")] %}

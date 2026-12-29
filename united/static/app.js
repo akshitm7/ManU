@@ -4,6 +4,20 @@ const form = document.getElementById("what-if");
 const picks = () => Object.fromEntries(form ? new FormData(form) : []);
 let lastLive;
 
+// Never reload under someone's hands: wait until the page has been left alone for a while.
+const QUIET = 15000;
+let lastUsed = 0, reloading = false;
+for (const used of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart", "scroll"])
+  addEventListener(used, () => { lastUsed = Date.now(); }, { passive: true });
+function reloadWhenQuiet() {
+  if (reloading) return;
+  reloading = true;
+  const timer = setInterval(() => {
+    if (Object.keys(picks()).length) { clearInterval(timer); reloading = false; return; }
+    if (Date.now() - lastUsed >= QUIET) { clearInterval(timer); location.reload(); }
+  }, 1000);
+}
+
 async function check() {
   let state;
   try { state = await (await fetch("/api/state")).json(); } catch { return; }
@@ -14,12 +28,12 @@ async function check() {
   if (!changed || body.dataset.page === "accuracy") return;
   if (Object.keys(picks()).length) {
     document.getElementById("what-if-status").textContent = "New results are in. Reload the page to use them.";
-  } else location.reload();
+  } else reloadWhenQuiet();
 }
-setInterval(check, body.dataset.page === "loading" ? 3000 : 30000);
-check();
+if (body.dataset.page === "loading") setTimeout(() => location.reload(), 5000);
+else { setInterval(check, 30000); check(); }
 // The ages on the page are worked out when it loads, so refresh them now and then.
-setInterval(() => { if (!Object.keys(picks()).length && !document.hidden) location.reload(); }, 5 * 60000);
+setInterval(() => { if (!document.hidden) reloadWhenQuiet(); }, 5 * 60000);
 
 if (form) {
   const status = document.getElementById("what-if-status");

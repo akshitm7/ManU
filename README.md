@@ -14,10 +14,10 @@ Premier League season, and re-estimates where United will finish every time a re
 
 ## Run it
 
-Needs Windows and Python 3.13. Double-click `start.cmd`, or run it in a terminal. The first start installs
-the app and downloads six seasons of results; after that the page opens at http://127.0.0.1:8717.
+Needs Windows and Python 3.13. In this folder, run `python start.py`. The first start installs
+the app and downloads six seasons of results; after that the page opens at http://127.0.0.1:8717. Ctrl+C stops it.
 
-To start it at login: `powershell -ExecutionPolicy Bypass -File scripts\autostart.ps1` (add `-Remove` to undo).
+To start it at login, run `python start.py --at-login on` (`off` undoes it).
 
 It refreshes while the laptop is awake and catches up after sleep. Its data and log are in
 `%USERPROFILE%\.united`; deleting that folder resets everything.

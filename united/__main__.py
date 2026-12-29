@@ -103,6 +103,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"United command centre is running at {url}. Press Ctrl+C to stop.")
     try:
         server.run(sockets=[sock])
+    except KeyboardInterrupt:  # Ctrl+C is the normal way to stop
+        pass
     finally:
         stop.set()
     return 0
