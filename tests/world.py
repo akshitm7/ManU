@@ -57,11 +57,12 @@ class World:
             10: dict(web_name="Cunha", status="d", chance_of_playing_next_round=75, news="Knock - 75% chance of playing"),
         }.items():
             united[i].update(changes, news_added=since if "news" in changes else None)
+        self.checked = 17  # gameweeks FPL has finished checking
         self.broken = {}
         self.calls = []
 
     def gameweek(self):
-        return max(n // 10 + 1 for n, f in enumerate(self.fixtures) if f["finished_provisional"])
+        return max((n // 10 + 1 for n, f in enumerate(self.fixtures) if f["finished_provisional"]), default=0)
 
     def appearances(self, f):
         """Everyone except the reserve goalkeeper plays; the numbers depend only on the match and player."""
@@ -117,7 +118,7 @@ class World:
             return httpx.Response(200, json={
                 "teams": [{"id": i + 1, "name": _CLUBS[n][0]} for i, n in enumerate(NAMES)],
                 "elements": self.elements,
-                "events": [{"id": g, "finished": g < 18, "data_checked": g < 18, "is_current": g == self.gameweek()}
+                "events": [{"id": g, "finished": g <= self.checked, "data_checked": g <= self.checked, "is_current": g == self.gameweek()}
                            for g in range(1, 39)]})
         if "/live/" in url:
             gw = int(url.split("/event/")[1].split("/")[0])

@@ -23,14 +23,21 @@ def _forecast(f: Fixture, players: dict[int, str], rows: list[PlayerMatch], scal
 
 
 def update_forecasts(store: Store, now: datetime, season: str, upcoming: Fixture | None, freeze_before: timedelta,
-                     fit_before: Callable[[datetime], Strengths]) -> None:
+                     fit_before: Callable[[datetime], Strengths], keep: bool = True) -> None:
+    """keep is False while past seasons are still missing. Those forecasts are weaker, so they are shown but
+    not put on record: a recorded forecast is never changed."""
     fixtures = store.fixtures(season)
     saved = {(s["season"], s["fixture"]) for s in store.snapshots("forecast")}
-    ours = [f for f in fixtures if f.finished and f.kickoff and TEAM in (f.home, f.away) and (season, f.id) not in saved]
+    ours = [f for f in fixtures if keep and f.finished and f.kickoff and TEAM in (f.home, f.away)
+            and (season, f.id) not in saved]
+    if ours:  # a match that has just finished waits for its player numbers
+        held = {m.kickoff for m in store.player_matches(season, TEAM)}
+        ours = [f for f in ours if f.kickoff in held]
     squad = {p.code: p.position for p in store.squad(TEAM) if p.status != "u"}
     odds, weeks = store.snapshots("odds"), store.snapshots("gameweeks")
     signature = [season, upcoming and upcoming.id, upcoming and upcoming.kickoff and upcoming.kickoff.isoformat(),
-                 odds[-1]["id"] if odds else None, weeks[-1]["made_at"] if weeks else None, sorted(squad)]
+                 odds[-1]["id"] if odds else None, weeks[-1]["made_at"] if weeks else None, sorted(squad),
+                 sorted(store.player_seasons())]
     latest = store.snapshots("next_forecast")
     stale = bool(upcoming and odds and weeks and squad) and (not latest or latest[-1]["signature"] != signature)
     if stale or (ours and weeks):
@@ -41,7 +48,7 @@ def update_forecasts(store: Store, now: datetime, season: str, upcoming: Fixture
             "season": season, "fixture": upcoming.id, "signature": signature,
             "players": _forecast(upcoming, squad, rows, scale, now, fit_before(now))})
     latest = store.snapshots("next_forecast")
-    if (latest and upcoming and latest[-1]["fixture"] == upcoming.id and latest[-1]["season"] == season
+    if (keep and latest and upcoming and latest[-1]["fixture"] == upcoming.id and latest[-1]["season"] == season
             and upcoming.kickoff and now < upcoming.kickoff <= now + freeze_before and (season, upcoming.id) not in saved):
         store.add_snapshot("forecast", now, {"season": season, "fixture": upcoming.id, "reconstructed": False,
                                              "players": latest[-1]["players"]})
@@ -49,7 +56,6 @@ def update_forecasts(store: Store, now: datetime, season: str, upcoming: Fixture
         return
     for f in ours:
         played = {m.code: m.position for m in rows if m.season == season and m.team == TEAM and m.kickoff == f.kickoff}
-        if played:
-            store.add_snapshot("forecast", now, {
-                "season": season, "fixture": f.id, "reconstructed": True,
-                "players": _forecast(f, played, rows, scale, f.kickoff, fit_before(f.kickoff))})
+        store.add_snapshot("forecast", now, {
+            "season": season, "fixture": f.id, "reconstructed": True,
+            "players": _forecast(f, played, rows, scale, f.kickoff, fit_before(f.kickoff))})

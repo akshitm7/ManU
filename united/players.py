@@ -134,6 +134,12 @@ def parse_player_history(raw: bytes, player: SquadPlayer, fixtures: dict[int, Fi
 
 
 @strict
+def parse_gameweek_fixtures(raw: bytes) -> set[int]:
+    """The matches a gameweek's player numbers come from."""
+    return {x["fixture"] for e in json.loads(raw)["elements"] for x in e["explain"]}
+
+
+@strict
 def parse_gameweek(raw: bytes, squad: list[SquadPlayer], fixtures: dict[int, Fixture],
                    season: str) -> list[PlayerMatch]:
     """Everyone's finished matches in a gameweek.

@@ -36,15 +36,16 @@ def _shares(rows: list[PlayerMatch]) -> dict[int, tuple[float, float]]:
     return {c: (attack[c] / total_attack, defence[c] / total_defence) for c in {m.code for m in rows}}
 
 
-def missing_share(squad: list[SquadPlayer], matches: list[PlayerMatch], team: str, as_of: datetime) -> Missing:
+def missing_share(squad: list[SquadPlayer], matches: list[PlayerMatch], team: str, as_of: datetime) -> Missing | None:
     """Weighted by each player's chance of missing out. Someone who has left the club counts as missing.
 
     Only recent matches count: once a player has been out for a while, results already reflect it.
+    None means too few matches to say.
     """
     ours = [m for m in matches if m.team == team and m.kickoff < as_of]
     dates = sorted({m.kickoff for m in ours})[-RECENT:]
     if len(dates) < _ENOUGH:
-        return Missing(0, 0)
+        return None
     chance = {p.code: p.chance for p in squad if p.team == team}
     shares = _shares([m for m in ours if m.kickoff >= dates[0]])
     out = [(1 - chance.get(code, 0.0), share) for code, share in shares.items()]

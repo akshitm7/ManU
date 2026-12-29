@@ -28,7 +28,7 @@
   <h2>Out or doubtful</h2>
   {% if out %}
   <ul class="news">{% for p in out %}<li><a href="/players/{{ p.code }}"><b>{{ p.name }}</b></a> <small>{% if p.since %}{{ p.since }}{% endif %}</small><br>{{ p.news or "No details given" }}</li>{% endfor %}</ul>
-  <p>Allowing for each player's chance of playing, United could miss {{ missing.attack|percent }} of their recent expected goals and assists, and {{ missing.defence|percent }} of their recent goalkeeping and defending minutes.</p>
+  {% if missing %}<p>Allowing for each player's chance of playing, United could miss {{ missing.attack|percent }} of their recent expected goals and assists, and {{ missing.defence|percent }} of their recent goalkeeping and defending minutes.</p>{% else %}<p>It is too early in the season to say how much of their attack and defence United are missing.</p>{% endif %}
   <p class="note">Absences do not change the odds. On past seasons, counting them did not clearly improve predictions.</p>
   {% else %}<p>Everyone is available.</p>{% endif %}
 </section>

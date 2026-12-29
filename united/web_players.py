@@ -46,7 +46,7 @@ def add_player_pages(app: FastAPI, store: Store, clock: Callable[[], datetime], 
     def scale(season: str) -> Scale:
         """Normal scores for this season, worked out again when new player numbers arrive."""
         weeks = store.snapshots("gameweeks")
-        key = (season, weeks[-1]["made_at"] if weeks else None)
+        key = (season, weeks[-1]["made_at"] if weeks else None, store.player_seasons())
         if cached.get("key") != key:
             before = f"{int(season[:2]) - 1:02d}{season[:2]}"
             cached.update(key=key, scale=Scale.from_matches(store.player_matches(season) + store.player_matches(before)))
@@ -73,7 +73,7 @@ def add_player_pages(app: FastAPI, store: Store, clock: Callable[[], datetime], 
         season = current_season(store, clock())
         squad = {p.code: p for p in store.squad(TEAM) if p.status != "u"}
         rows = store.player_matches(season, TEAM)
-        if not squad or not rows:
+        if not squad:
             return show(request, "loading")
         upcoming, saved = next_fixture(store.fixtures(season)), store.snapshots("next_forecast")
         expected = []
@@ -93,7 +93,7 @@ def add_player_pages(app: FastAPI, store: Store, clock: Callable[[], datetime], 
                 reviews = [review(m, f, forecasts.get(f.id), marks) for m in ours]
                 reviews.sort(key=lambda r: (r["gap"] is None, -abs(r["gap"] or 0)))
                 break
-        featured = {m.code for m in rows}
+        featured = {m.code for m in rows} or set(squad)  # before the first match, nobody is singled out
         return show(request, "players", upcoming=upcoming and {
             "opponent": opponent_of(upcoming), "venue": "at home" if upcoming.home == TEAM else "away"},
             groups=[[r for r in expected if (r["player"].code in featured) == yes] for yes in (True, False)], out=absences(store), reviews=reviews, last=last and opponent_of(last),

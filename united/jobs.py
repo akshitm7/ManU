@@ -13,8 +13,8 @@ from united.config import FIRST_SEASON, TEAM, season_code
 from united.domain import CLUBS, Fixture, Match
 from united.lineup import update_forecasts
 from united.players import (
-    FIRST_PLAYER_SEASON, GAMEWEEK, HISTORY, PAST, PAST_IDS, PAST_MATCHES, parse_gameweek, parse_gameweeks,
-    parse_past_players, parse_player_history, parse_squad,
+    FIRST_PLAYER_SEASON, GAMEWEEK, HISTORY, PAST, PAST_IDS, PAST_MATCHES, parse_gameweek,
+    parse_gameweek_fixtures, parse_gameweeks, parse_past_players, parse_player_history, parse_squad,
 )
 from united.season import SeasonSim, find_deductions, simulate, table
 from united.sources import (
@@ -111,7 +111,8 @@ def _scores(store: Store, client: httpx.Client, now: datetime) -> None:
 
 
 def _players(store: Store, client: httpx.Client, now: datetime) -> None:
-    """This season's appearances. A gameweek is fetched again until FPL has finished checking it."""
+    """This season's appearances. A gameweek is fetched again until FPL has finished checking it
+    and we know all its matches have finished, because unfinished matches are not saved."""
     season = current_season(store, now)
     fixtures = {f.id: f for f in store.fixtures(season)}
     if not fixtures:
@@ -120,35 +121,44 @@ def _players(store: Store, client: httpx.Client, now: datetime) -> None:
     squad, begun = parse_squad(bootstrap), parse_gameweeks(bootstrap)
     store.save_squad(squad)
     saved = store.snapshots("gameweeks")
-    checked = set(saved[-1]["checked"]) if saved and saved[-1]["season"] == season else set()
+    started = bool(saved) and saved[-1]["season"] == season
+    checked = set(saved[-1]["checked"]) if started else set()
     wanted = [gw for gw in begun if gw not in checked]
     if not wanted:
+        if not started:  # before the first match: there is nothing to collect yet, and forecasts can go ahead
+            store.replace_snapshot("gameweeks", now, {"season": season, "checked": []})
         return
+
+    def get(gw: int) -> bool:
+        """Save a gameweek, and say whether it is complete."""
+        raw = fetch(client, GAMEWEEK.format(gameweek=gw))
+        store.save_player_matches(parse_gameweek(raw, squad, fixtures, season))
+        return begun[gw] and all(fixtures[i].finished for i in parse_gameweek_fixtures(raw))
+
     with ThreadPoolExecutor(4) as pool:
-        for rows in pool.map(lambda gw: parse_gameweek(
-                fetch(client, GAMEWEEK.format(gameweek=gw)), squad, fixtures, season), wanted):
-            store.save_player_matches(rows)
+        complete = {gw for gw, done in zip(wanted, pool.map(get, wanted)) if done}
         # United's own players come one by one, so double gameweeks and new arrivals are complete.
         ours = [p for p in squad if p.team == TEAM]
         for rows in pool.map(lambda p: parse_player_history(
                 fetch(client, HISTORY.format(player=p.fpl_id)), p, fixtures, season), ours):
             store.save_player_matches(rows)
-    done = sorted(checked | {gw for gw in wanted if begun[gw]})
-    store.replace_snapshot("gameweeks", now, {"season": season, "checked": done})
+    store.replace_snapshot("gameweeks", now, {"season": season, "checked": sorted(checked | complete)})
+
+
+def _missing_seasons(store: Store, now: datetime) -> list[int]:
+    """The years of finished seasons whose player numbers are not held yet."""
+    held, first = store.player_seasons(), int(current_season(store, now)[:2]) + 2000
+    return [y for y in range(FIRST_PLAYER_SEASON, first) if season_code(datetime(y, 8, 1).date()) not in held]
 
 
 def _past_players(store: Store, client: httpx.Client, now: datetime) -> None:
-    held = store.player_seasons()
-    first = int(current_season(store, now)[:2]) + 2000
-    wanted = [y for y in range(FIRST_PLAYER_SEASON, first) if season_code(datetime(y, 8, 1).date()) not in held]
-
     def get(year: int) -> None:
         folder = f"{year}-{(year + 1) % 100:02d}"
         merged, raw = (fetch(client, PAST.format(season=folder, file=f)) for f in (PAST_MATCHES, PAST_IDS))
         store.save_player_matches(parse_past_players(merged, raw, season_code(datetime(year, 8, 1).date())))
 
     with ThreadPoolExecutor(4) as pool:
-        for future in [pool.submit(get, y) for y in wanted]:
+        for future in [pool.submit(get, y) for y in _missing_seasons(store, now)]:
             future.result()
 
 
@@ -288,7 +298,7 @@ def _forecast_players(store: Store, now: datetime) -> None:
     if store.snapshots("odds"):
         results = cache(lambda: history(store, season))  # read once, and only if a forecast is needed
         update_forecasts(store, now, season, next_fixture(store.fixtures(season)), FREEZE_BEFORE,
-                         lambda when: fit(results(), when, MODEL))
+                         lambda when: fit(results(), when, MODEL), keep=not _missing_seasons(store, now))
 
 
 def _freeze_predictions(store: Store, now: datetime) -> None:

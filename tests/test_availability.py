@@ -52,4 +52,4 @@ def test_departed_player_counts_as_missing():
 
 
 def test_too_little_history_says_nothing():
-    assert missing_share(squad(p1=0.0), games(3), "Man United", NOW) == Missing(0, 0)
+    assert missing_share(squad(p1=0.0), games(3), "Man United", NOW) is None
