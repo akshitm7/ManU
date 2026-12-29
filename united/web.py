@@ -15,10 +15,12 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from united.config import TEAM
 from united.domain import Fixture
 from united.evaluate import BACKTEST, live_predictions, score
+from united.forecast import BACKTEST as PLAYER_BACKTEST
 from united.jobs import MODEL, SIMS, chances, current_season, history, next_fixture
 from united.season import simulate, table
 from united.store import Store
 from united.strength import fit
+from united.web_players import absences, add_player_pages
 
 HERE = Path(__file__).parent
 SOURCES = {"fpl": "Fixtures and results", "scores": "Live scores", "table": "Official table",
@@ -167,7 +169,7 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
         place = next(i for i, r in enumerate(rows, 1) if r.team == TEAM)
         return show(request, "home", match=match, live=_live(store, now), ladder=ladder, latest=latest, team=TEAM,
                     place=place, points=rows[place - 1].points, over=not any(not x.finished for x in fixtures),
-                    goals=GOAL_NAMES, recent=_recent(store, season, fixtures), snapshot=latest["id"])
+                    goals=GOAL_NAMES, out=absences(store), recent=_recent(store, season, fixtures), snapshot=latest["id"])
 
     @app.get("/odds")
     def season_odds(request: Request):
@@ -196,7 +198,8 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
     @app.get("/accuracy")
     def accuracy(request: Request):
         preds = live_predictions(store)
-        return show(request, "accuracy", backtest=json.loads(BACKTEST.read_text(encoding="utf-8")),
+        return show(request, "accuracy", ratings=json.loads(PLAYER_BACKTEST.read_text(encoding="utf-8")),
+                    backtest=json.loads(BACKTEST.read_text(encoding="utf-8")),
                     live=score(preds), waiting=len(store.snapshots("prediction")) - len(preds))
 
     @app.get("/api/state")
@@ -221,4 +224,5 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
         return {"chances": result, "text": {k: percent(v) for k, v in result.items()},
                 "points": float(sim.points[:, sim.teams.index(TEAM)].mean())}
 
+    add_player_pages(app, store, clock, show)
     return app

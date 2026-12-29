@@ -3,6 +3,7 @@ import os
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # tests already run on several cores
 
 import shutil
+import time
 from datetime import datetime, timedelta, timezone
 from itertools import permutations
 
@@ -72,12 +73,24 @@ def empty(tmp_path):
 
 @pytest.fixture(scope="session")
 def collected(tmp_path_factory):
-    """A database just after the first run at NOW. Built once, then copied for each test."""
-    path = tmp_path_factory.mktemp("db") / "base.db"
+    """A database just after the first run at NOW. The first test process builds it; the others wait and share it."""
+    folder = tmp_path_factory.getbasetemp()
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        folder = folder.parent
+    path, ready = folder / "base.db", folder / "ready"
+    try:
+        (folder / "building").touch(exist_ok=False)
+    except FileExistsError:
+        for _ in range(600):
+            if ready.exists():
+                return path
+            time.sleep(0.1)
+        raise RuntimeError("the shared test database was never finished")
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(jobs, "SIMS", 300)
         mp.setattr(jobs, "BACKFILL_SIMS", 100)
         run_due(Store(path), httpx.Client(transport=httpx.MockTransport(World().handler)), NOW)
+    ready.touch()
     return path
 
 

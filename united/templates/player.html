@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ who }}, United command centre{% endblock %}
+{% block hero %}<h1>{{ who }}</h1>
+<p class="when">{{ position }}{% if person and person.news %}. {{ person.news }}{% if since %} ({{ since }}){% endif %}{% endif %}</p>{% endblock %}
+{% block main %}
+{% if rated %}
+<section>
+  <h2>This season</h2>
+  <dl class="facts"><div><dt>Season average</dt><dd>{{ "%.1f"|format(average) }}</dd></div>
+  <div><dt>Best</dt><dd>{{ "%.1f"|format(best.actual) }} <small>{{ best.opponent }} {{ best.venue }}</small></dd></div>
+  <div><dt>Lowest</dt><dd>{{ "%.1f"|format(worst.actual) }} <small>{{ worst.opponent }} {{ worst.venue }}</small></dd></div></dl>
+  <figure data-chart class="ratings">
+    <figcaption><span class="key"><i class="dot"></i> Actual <i class="dash"></i> Expected</span> <span data-readout data-default="{{ dots[-1].text }}">{{ dots[-1].text }}</span></figcaption>
+    <svg viewBox="0 0 320 130" role="img" aria-label="Actual and expected rating in each match; the table below has the numbers">
+      {% for y, t in [(12, "10"), (65, "6.5"), (118, "3")] %}<line x1="38" x2="310" y1="{{ y }}" y2="{{ y }}" class="grid"/><text x="0" y="{{ y + 3 }}">{{ t }}</text>{% endfor %}
+      <polyline points="{{ line }}" class="expected"/>
+      {% for d in dots %}<circle cx="{{ d.x }}" cy="{{ d.y }}" r="4" class="real" data-text="{{ d.text }}"/>{% endfor %}
+    </svg>
+  </figure>
+</section>
+{% else %}<section><h2>This season</h2><p>No matches rated yet. A rating needs at least 20 minutes on the pitch.</p></section>{% endif %}
+{% if matches %}
+<section>
+  <h2>Match by match</h2>
+  <div class="scroll"><table class="review">
+    <thead><tr><th scope="col">Match</th><th scope="col">Expected</th><th scope="col">Actual</th><th scope="col">Gap</th><th scope="col">What stood out</th></tr></thead>
+    <tbody>{% for r in matches %}
+      <tr><th scope="row">{{ r.opponent }} <small>{{ r.venue }}, {{ r.score }}, {{ r.minutes }} min</small></th>
+      <td>{% if r.expected %}{{ "%.1f"|format(r.expected.rating) }}{% if r.reconstructed %}<sup>*</sup>{% endif %}{% else %}<small>No forecast recorded</small>{% endif %}</td>
+      <td>{% if r.actual is not none %}<b>{{ "%.1f"|format(r.actual) }}</b>{% else %}<small>Not rated</small>{% endif %}</td>
+      <td>{% if r.gap is not none %}{{ "%+.1f"|format(r.gap) }}{% endif %}</td><td>{{ r.reasons|join("; ") }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p class="note">{% if matches|selectattr("reconstructed")|list %}* Reconstructed after the match, using only earlier data. {% endif %}Ratings are this app's own and can shift slightly as the season's normal scores become clearer.</p>
+</section>
+{% endif %}
+{% endblock %}

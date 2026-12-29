@@ -36,6 +36,13 @@
     </table>
     {% if match %}<p class="note">Each row shows the season odds if this match ends that way.</p>{% endif %}
   </section>
+  {% if match and out %}
+  <section>
+    <h2>Missing or doubtful</h2>
+    <p>{% for p in out %}<a href="/players/{{ p.code }}">{{ p.name }}</a>{% if p.chance %} ({{ p.chance|percent }} fit){% endif %}{{ ", " if not loop.last else "." }}{% endfor %}</p>
+    <p class="note">This does not change the odds. <a href="/players">See the news and expected ratings</a>.</p>
+  </section>
+  {% endif %}
   <section>
     <h2>Last five</h2>
     {% if recent %}

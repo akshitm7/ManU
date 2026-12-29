@@ -5,11 +5,13 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timedelta
+from functools import cache
 
 import httpx
 
 from united.config import FIRST_SEASON, TEAM, season_code
 from united.domain import CLUBS, Fixture, Match
+from united.lineup import update_forecasts
 from united.players import (
     FIRST_PLAYER_SEASON, GAMEWEEK, HISTORY, PAST, PAST_IDS, PAST_MATCHES, parse_gameweek, parse_gameweeks,
     parse_past_players, parse_player_history, parse_squad,
@@ -191,6 +193,7 @@ def run_due(store: Store, client: httpx.Client, now: datetime) -> list[str]:
         rebuild(store, now)
         _backfill(store, now)
     _freeze_predictions(store, now)
+    _forecast_players(store, now)
     return ran
 
 
@@ -275,11 +278,17 @@ def _backfill(store: Store, now: datetime) -> None:
                 if x.finished and x.kickoff and x.kickoff >= f.kickoff else x for x in fixtures]
         strengths = fit(matches, f.kickoff, MODEL)
         sim = simulate(strengths, then, {}, BACKFILL_SIMS)
-        summary = _summary(strengths, sim, then, {})
         store.add_snapshot("odds", now, {
             "season": season, "as_of": f.kickoff.isoformat(), "reconstructed": True, "signature": "",
-            "played": summary["played"], "chances": summary["chances"],
-            "positions": {TEAM: summary["positions"][TEAM]}})
+            "played": played, "chances": chances(sim), "positions": {TEAM: sim.position_probs(TEAM).tolist()}})
+
+
+def _forecast_players(store: Store, now: datetime) -> None:
+    season = current_season(store, now)
+    if store.snapshots("odds"):
+        results = cache(lambda: history(store, season))  # read once, and only if a forecast is needed
+        update_forecasts(store, now, season, next_fixture(store.fixtures(season)), FREEZE_BEFORE,
+                         lambda when: fit(results(), when, MODEL))
 
 
 def _freeze_predictions(store: Store, now: datetime) -> None:

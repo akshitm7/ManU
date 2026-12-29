@@ -11,8 +11,8 @@
 <body data-snapshot="{{ snapshot|default('') }}" data-page="{{ page }}">
 <header class="shirt">
   <nav class="wrap" aria-label="Main">
-    {% for path, key, label in [("/", "home", "Next match"), ("/odds", "odds", "Season odds"), ("/accuracy", "accuracy", "Accuracy")] %}
-    <a href="{{ path }}"{% if page == key %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% for path, key, label in [("/", "home", "Next match"), ("/odds", "odds", "Season odds"), ("/players", "players", "Players"), ("/accuracy", "accuracy", "Accuracy")] %}
+    <a href="{{ path }}"{% if page == key %} aria-current="page"{% elif page == "player" and key == "players" %} aria-current="true"{% endif %}>{{ label }}</a>
     {% endfor %}
     <span class="updated">Updated {{ updated }}</span>
   </nav>

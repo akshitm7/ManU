@@ -3,12 +3,13 @@
 A personal, always-updating Manchester United analytics platform. It runs on your own laptop, tracks the
 Premier League season, and re-estimates where United will finish every time a result changes.
 
-**Stage 1 of 4 is built.** Next: players and ratings, then signings, then news and your own predictions.
+**Stages 1 and 2 of 4 are built.** Next: signings, then news and your own predictions.
 
 ## What it does
 
 - **Next match:** win, draw and lose chances, and what each result would do to United's season.
 - **Season odds:** the chance of every finishing position, how the odds have moved, and a what-if picker.
+- **Players:** each player's expected rating before a match, the actual one after it with what stood out, and who is out.
 - **Accuracy:** the model against bookmakers and against simple guessing, including when it loses.
 
 ## Run it
@@ -23,11 +24,14 @@ It refreshes while the laptop is awake and catches up after sleep. Its data and 
 
 ## How it works
 
-1. **Data:** fixtures and results (Fantasy Premier League), live scores and the official table (ESPN), and past
+1. **Data:** fixtures and results (Fantasy Premier League), live scores and the official table (ESPN), past player
+   statistics (vaastav/Fantasy-Premier-League, MIT licence), and past
    results, expected goals and bookmaker odds (football-data.co.uk).
 2. **Match model:** a time-weighted Poisson goals model with a Dixon-Coles low-score correction. It learns attack and
    defence strengths from the Premier League and Championship together, so promoted clubs start at a fair level.
-3. **Season:** the remaining matches are simulated 20,000 times, each with a fresh draw of the uncertain strengths.
+3. **Players:** a regression trained on four seasons of appearances forecasts each rating from form, position and
+   opponent. It beat boosted trees and plain form; see [docs/rating-accuracy.md](docs/rating-accuracy.md).
+4. **Season:** the remaining matches are simulated 20,000 times, each with a fresh draw of the uncertain strengths.
 
 ## How accurate is it?
 
@@ -39,7 +43,8 @@ Log loss, lower is better. Details in [docs/model-accuracy.md](docs/model-accura
 
 ## Limits
 
-- No knowledge of injuries, transfers or managers yet. Head-to-head tie-breaks are not modelled.
+- Injuries are shown but do not change the odds, because they did not clearly improve predictions when tested.
+- No knowledge of transfers or managers. Head-to-head tie-breaks are not modelled.
 - Club names are mapped for 2026/27. Promoted clubs must be added in `united/domain.py` each summer; until then the
   app says the fixtures update failed.
 - The sources are free and unofficial, so any of them can change or stop. The app then keeps its last good data and
@@ -50,6 +55,8 @@ Log loss, lower is better. Details in [docs/model-accuracy.md](docs/model-accura
 ```
 %USERPROFILE%\.united\venv\Scripts\python -m pytest
 %USERPROFILE%\.united\venv\Scripts\python -m united.evaluate
+%USERPROFILE%\.united\venv\Scripts\python -m united.forecast
+%USERPROFILE%\.united\venv\Scripts\python -m united.availability
 ```
 
 An unofficial fan project, not connected to Manchester United.

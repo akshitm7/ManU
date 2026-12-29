@@ -59,6 +59,18 @@ tbody tr { border-top: 1px solid var(--line); }
 .us .bar i { background: #fff; }
 .bar span { font-size: .875rem; }
 
+main a { color: inherit; text-decoration-color: var(--red); text-underline-offset: .2em; }
+.columns.even { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.forecast td:nth-child(2) { font-family: var(--display); font-size: 1.25rem; } .forecast td:last-child { width: 34%; }
+.range { position: relative; height: 1rem; background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; }
+.range i { position: absolute; top: .25rem; height: .5rem; background: var(--blush); }
+.range b { position: absolute; top: 0; width: 4px; height: 1rem; margin-left: -2px; background: var(--red); }
+.news { list-style: none; margin: 0; padding: 0; } .news li { padding: .6rem 0; border-top: 1px solid var(--line); }
+.review { min-width: 44rem; } .review td:nth-child(2), .review td:nth-child(3), .review td:nth-child(4) { width: 6.5rem; } .review td:last-child { width: 40%; }
+.facts { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin: 0 0 1.5rem; } .facts dt { color: var(--soft); font-size: .875rem; } .facts dd { margin: 0; font-family: var(--display); font-size: 1.75rem; } .facts small { font-family: var(--text); }
+.ratings { max-width: 44rem; } .key i { display: inline-block; vertical-align: middle; margin-inline: .25rem; } .key .dash { margin-left: 1rem; width: 1.25rem; border-top: 2px dashed #000; } .key .dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--red); }
+polyline.expected { stroke: #000; stroke-width: 1.5; stroke-dasharray: 4 3; }
+
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 2rem; }
 figure { margin: 0; } figcaption { display: flex; justify-content: space-between; gap: 1rem; }
 svg { width: 100%; display: block; touch-action: pan-y; }
@@ -85,7 +97,7 @@ button:hover { background: #000; color: #fff; }
 .socks dd { margin: 0; color: #bdbdbd; } .socks p { color: #bdbdbd; max-width: 70ch; font-size: .875rem; margin: 1.5rem 0 0; }
 
 @media (max-width: 56rem) {
-  .columns, .whatif { grid-template-columns: minmax(0, 1fr); }
+  .columns, .columns.even, .whatif { grid-template-columns: minmax(0, 1fr); }
   .hero { padding-block: 1.5rem 2rem; }
 }
 @media (max-width: 30rem) {

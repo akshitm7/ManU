@@ -9,7 +9,7 @@ from datetime import datetime
 
 import numpy as np
 from scipy.optimize import minimize_scalar
-from scipy.stats import poisson
+from scipy.special import factorial
 
 from united.domain import Match
 
@@ -131,13 +131,17 @@ def fit(matches: list[Match], as_of: datetime, cfg: ModelConfig) -> Strengths:
     return Strengths(teams, lower, beta, np.linalg.inv(hessian), rho)
 
 
-def score_matrix(s: Strengths, home: str, away: str) -> np.ndarray:
-    lam, mu = s.rates(home, away)
+def score_grid(lam: float, mu: float, rho: float) -> np.ndarray:
+    """Probability of every score from 0-0 to 10-10, home goals down the side."""
     goals = np.arange(MAX_GOALS + 1)
-    grid = np.outer(poisson.pmf(goals, lam), poisson.pmf(goals, mu))
+    grid = np.outer(lam ** goals / factorial(goals), mu ** goals / factorial(goals))  # scaled to sum to 1 below
     hg, ag = np.meshgrid(goals, goals, indexing="ij")
-    grid *= np.clip(low_score_factor(hg, ag, np.full(grid.shape, lam), np.full(grid.shape, mu), s.rho), 0, None)
+    grid *= np.clip(low_score_factor(hg, ag, np.full(grid.shape, lam), np.full(grid.shape, mu), rho), 0, None)
     return grid / grid.sum()
+
+
+def score_matrix(s: Strengths, home: str, away: str) -> np.ndarray:
+    return score_grid(*s.rates(home, away), s.rho)
 
 
 def outcome_probs(s: Strengths, home: str, away: str) -> tuple[float, float, float]:

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Players, United command centre{% endblock %}
+{% block hero %}
+{% if upcoming %}<h1>Who to watch: {{ upcoming.opponent }} {{ upcoming.venue }}</h1>{% else %}<h1>Player ratings</h1>{% endif %}
+<p class="when">These are this app's own ratings, from 1 to 10. An ordinary match is 6.5.</p>
+{% endblock %}
+{% block main %}
+<div class="columns even">
+{% if expected %}
+<section>
+  <h2>Expected ratings</h2>
+  <table class="forecast">
+    <thead><tr><th scope="col">If he plays</th><th scope="col">Expected</th><th scope="col">Likely range, 3 to 10</th></tr></thead>
+    <tbody>{% for r in expected %}
+      <tr><th scope="row"><a href="/players/{{ r.player.code }}">{{ r.player.name }}</a> <small>{{ r.position }}{% if r.player.chance < 1 %}, {{ r.player.chance|percent }} fit{% endif %}{% if r.e.confidence == "low" %}, few matches to go on{% endif %}</small></th>
+      <td><b>{{ "%.1f"|format(r.e.rating) }}</b></td>
+      <td><div class="range" title="{{ '%.1f'|format(r.e.low) }} to {{ '%.1f'|format(r.e.high) }}"><i style="left:{{ r.low }}%;right:{{ 100 - r.high }}%"></i><b style="left:{{ r.at }}%"></b><span class="sr">{{ "%.1f"|format(r.e.low) }} to {{ "%.1f"|format(r.e.high) }}</span></div></td></tr>
+    {% endfor %}</tbody>
+  </table>
+  <p class="note">Single matches are hard to predict: eight in ten real ratings land inside the range.</p>
+</section>
+{% endif %}
+<section>
+  <h2>Out or doubtful</h2>
+  {% if out %}
+  <ul class="news">{% for p in out %}<li><a href="/players/{{ p.code }}"><b>{{ p.name }}</b></a> <small>{% if p.since %}{{ p.since }}{% endif %}</small><br>{{ p.news or "No details given" }}</li>{% endfor %}</ul>
+  <p>Allowing for each player's chance of playing, United could miss {{ missing.attack|percent }} of their recent expected goals and assists, and {{ missing.defence|percent }} of their recent goalkeeping and defending minutes.</p>
+  <p class="note">Absences do not change the odds. On past seasons, counting them did not clearly improve predictions.</p>
+  {% else %}<p>Everyone is available.</p>{% endif %}
+</section>
+</div>
+{% if reviews %}
+<section>
+  <h2>Last match: {{ last }} {{ reviews[0].venue }}, {{ reviews[0].score }}</h2>
+  <div class="scroll"><table class="review">
+    <thead><tr><th scope="col">Biggest surprises first</th><th scope="col">Expected</th><th scope="col">Actual</th><th scope="col">Gap</th><th scope="col">What stood out</th></tr></thead>
+    <tbody>{% for r in reviews %}
+      <tr><th scope="row"><a href="/players/{{ r.code }}">{{ r.name }}</a> <small>{{ r.minutes }} min</small></th>
+      <td>{% if r.expected %}{{ "%.1f"|format(r.expected.rating) }}{% else %}<small>No forecast recorded</small>{% endif %}</td>
+      <td>{% if r.actual is not none %}<b>{{ "%.1f"|format(r.actual) }}</b>{% else %}<small>Not rated</small>{% endif %}</td>
+      <td>{% if r.gap is not none %}{{ "%+.1f"|format(r.gap) }}{% endif %}</td>
+      <td>{% if r.reasons %}{{ r.reasons|join("; ") }}{% elif r.gap is not none %}<small>Nothing unusual in the published numbers</small>{% else %}<small>Under 20 minutes</small>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p class="note">{% if reviews[0].reconstructed %}Reconstructed: these forecasts were worked out after the match, using only earlier data. {% endif %}Passing and positioning are not published in this data, so they cannot be listed.</p>
+</section>
+{% endif %}
+{% endblock %}

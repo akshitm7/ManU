@@ -22,9 +22,18 @@
   </table></div>
   <p class="note">The score is log loss: the penalty for giving the real result a low chance. Lower is better. "Averages" always guesses how often home wins, draws and away wins usually happen.</p>
 </section>
+<section>
+  <h2>Expected ratings</h2>
+  {% set r = ratings.held_out %}
+  <div class="scroll"><table class="worth wide">
+    <thead><tr><td></td><th scope="col">Appearances</th><th scope="col">Forecast</th><th scope="col">Recent form</th><th scope="col">Always 6.5</th></tr></thead>
+    <tbody><tr><th scope="row">2025/26, held out</th><td>{{ "{:,}".format(r.n) }}</td><td>{{ "%.3f"|format(r.model) }}</td><td>{{ "%.3f"|format(r.form) }}</td><td>{{ "%.3f"|format(r.constant) }}</td></tr></tbody>
+  </table></div>
+  <p class="note">Average miss in rating points; lower is better. The forecast helps, but only a little: single matches are mostly unpredictable. {{ r.inside_range|percent }} of real ratings fell inside the likely range, which aims for 80%.</p>
+</section>
 <section class="prose">
   <h2>How it works</h2>
   <p>The model rates every club's attack and defence from Premier League and Championship results since 2021. A result counts half as much after {{ "%.0f"|format(backtest.chosen.half_life_days) }} days. It then plays out the remaining matches 20,000 times, varying the ratings each time because they are uncertain.</p>
-  <p>It does not know about injuries, transfers or a new manager yet. Expected goals are shown on the first page but left out of the model: they are only available here for this season and did not clearly improve it.</p>
+  <p>It ignores injuries: they were tested on past seasons and did not clearly improve predictions. It does not know about transfers or a new manager. Expected goals are shown on the first page but left out of the model: they are only available here for this season and did not clearly improve it.</p>
 </section>
 {% endblock %}
