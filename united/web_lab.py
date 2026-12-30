@@ -113,7 +113,7 @@ def add_lab_pages(app: FastAPI, store: Store, clock: Callable[[], datetime], sho
                 return "Unavailable"
             if p.chance < 1:
                 return f"{percent(p.chance)} likely to be fit"
-            return "Hardly played: counted as average for the position" if p.minutes < FEW_MINUTES else ""
+            return "Hardly played, so treated as average" if p.minutes < FEW_MINUTES else ""
 
         listed = [{"code": p.code, "name": p.name, "role": p.role, "job": ROLE_NAMES[p.role], "available": p.available, "note": note(p),
                    "fits": [r for r in ROLES if r in p.roles or related(r, p.role)]} for p in players.values() if p.code > 0]

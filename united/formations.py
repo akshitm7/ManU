@@ -40,6 +40,7 @@ FORMATIONS = {
 DEFAULT = "4-2-3-1"
 GROUPS = ({"GK"}, {"RB", "CB", "LB"}, {"CM", "AM"}, {"AM", "W", "ST"})
 _HOME = {"GK": (50, 7), "RB": (87, 31), "CB": (50, 25), "LB": (13, 31), "CM": (50, 48), "AM": (50, 67), "W": (50, 70), "ST": (50, 88)}
+_OUT_WIDE = {"LB", "RB", "W"}
 _WIDTH = {"W": 35, "CB": 13, "CM": 14, "ST": 14, "AM": 19}
 
 
@@ -83,6 +84,10 @@ def arrange(players: Sequence[Placed], formation: str) -> list[int]:
         for j, s in enumerate(slots):
             # An unfamiliar job is worse the further it is up or down the pitch: two men moving one line beats one moving two.
             strange = 0 if s.role == p.role else 15 if related(s.role, p.role) else 10 + ((s.y - y) / 7) ** 2
+            if s.role != p.role and {s.role, p.role} <= _OUT_WIDE and s.y >= 48:
+                strange = 5  # a winger or full-back at wing-back
+            elif s.role in ("LB", "RB") and p.role in ("CM", "AM", "ST"):
+                strange += 20  # a central player out on the flank
             wrong_goal = 10_000 if (s.role == "GK") != (p.role == "GK") else 0
             cost[i, j] = np.hypot((s.x - x) / 2, s.y - y) + strange + wrong_goal
     rows, columns = linear_sum_assignment(cost)

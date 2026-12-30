@@ -131,6 +131,14 @@ def test_extra_defender_is_the_nearest_player_not_a_forward(lab):
     assert [n for n, role in placed.items() if role == "CB" and n not in ("Shaw", "Maguire")][0] in ("Mainoo", "Tielemans", "Dorgu", "Dalot")
 
 
+def test_a_winger_not_the_number_ten_becomes_a_wing_back(lab):
+    players = sheet(lab, NOW)
+    last = last_line_up(lab, players, NOW)
+    for shape in ("3-4-3", "3-4-2-1"):
+        placed = {players[c].name: s.role for c, s in zip(arrange([players[c] for c in last.eleven], shape), FORMATIONS[shape])}
+        assert placed["B.Fernandes"] not in ("LB", "RB")
+
+
 def test_player_who_has_never_played_works(lab):
     lam, mu = total(lab, [("Shaw", "Heaven")])
     assert 1.3 < lam < 1.7 and 1.2 < mu < 1.4

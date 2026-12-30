@@ -1,10 +1,11 @@
 # Concepts used in this project
 
 What each idea means in simple words, where this app uses it, and why it matters in data and machine learning.
-Updated with every stage. **Covers stages 1 to 3.**
+Updated with every stage. **Covers all four stages.**
 
 [Predicting matches](#predicting-matches) · [Simulating the season](#simulating-the-season) ·
-[Rating players](#rating-players) · [Scouting signings](#scouting-signings) · [Testing honestly](#testing-honestly) · [Data and software](#data-and-software)
+[Rating players](#rating-players) · [Scouting signings](#scouting-signings) ·
+[Playing out a match](#playing-out-a-match) · [Testing honestly](#testing-honestly) · [Data and software](#data-and-software)
 
 ## Predicting matches
 
@@ -134,6 +135,43 @@ When a hidden cause makes two things move together, so one looks as if it causes
 - **Used in** [evidence.py](../united/evidence.py): clearances go with losing, because losing teams defend more, and better teams do not make more tackles. They are left out for that reason.
 - **Why it matters:** it is the usual reason a pattern in data gives bad advice. More data does not fix it; clearer thinking or an experiment does.
 
+## Playing out a match
+
+### Empirical Bayes shrinkage
+Pulling a number that rests on little data towards the group's average, by an amount the data itself decides. If clubs really differ a lot, trust the club's own number sooner; if most of the difference is luck, pull harder.
+- **Used in** [styles.py](../united/styles.py) (`_pull`): seven matches under a new manager are blended with the league average, and the page shows a likely range.
+- **Why it matters:** averages of small groups are the most extreme and the least reliable. This is the usual cure, for schools, hospitals and sales regions as much as for football.
+
+### Turning text into data
+Finding fixed patterns in written sentences and counting them.
+- **Used in** [styles.py](../united/styles.py) (`shot_kind`): "with a cross following a corner" becomes a set-piece shot, so a team's style can be measured from match commentary.
+- **Why it matters:** much of the world's data is text. When the wording is regular, simple rules are quick, free and easy to check, so try them before a language model.
+
+### The assignment problem
+Pairing two lists, such as players and positions, so that the total cost of all pairs is as small as possible.
+- **Used in** [formations.py](../united/formations.py) (`arrange`): when you change shape, every player gets a place with the least upheaval for the whole team. The best place for one player may be needed more by another.
+- **Why it matters:** it is a classic optimisation problem with a fast exact answer, used for drivers and riders, workers and shifts, and tracking objects in video.
+
+### Sampling from a joint distribution
+Drawing two or more linked numbers together, not one at a time.
+- **Used in** [playout.py](../united/playout.py) (`play`): the simulated score is drawn from the same table of score chances that gives the win, draw and lose odds, so many simulated matches agree with the odds on the page.
+- **Why it matters:** drawing linked things separately loses the link between them, and a simulation then contradicts its own model.
+
+### Generative simulation
+Building made-up examples step by step in the way real ones arise: first the score, then the shots, then who took them.
+- **Used in** [playout.py](../united/playout.py): styles shape the kinds of chance, and players' records decide who gets them. The page always says the match is simulated.
+- **Why it matters:** simulated data helps to explore "what if" and to test methods. It holds only what was put in, so it is not evidence about the real world.
+
+### Capping an estimate (extrapolation)
+Refusing to stretch a pattern beyond the range it was learned from.
+- **Used in** [lab.py](../united/lab.py) (`LIMIT`): the effect of missing players was learned from ordinary absences, so ten strikers cannot make United brilliant.
+- **Why it matters:** models give confident answers for inputs unlike anything they have seen. Many real failures come from this.
+
+### Scoring rules and expected value
+The best single guess depends on how guesses are rewarded, so choose the one with the highest average reward.
+- **Used in** [calls.py](../united/calls.py) (`best_call`): with 3 points for an exact score and 1 for the result, the model's best call is not always its likeliest score, which is often 1–1.
+- **Why it matters:** it separates predicting from deciding. A forecast becomes useful once you know what being wrong costs.
+
 ## Testing honestly
 
 ### Fair baseline
@@ -202,6 +240,11 @@ Recognising that different names mean the same thing.
 Add a row, or update it if it already exists.
 - **Used in** [store.py](../united/store.py): the same match can be downloaded many times without being counted twice.
 - **Why it matters:** it makes a job safe to repeat, so a failed one can simply run again.
+
+### Web feeds (RSS)
+A plain list of a site's newest stories, published for programs to read.
+- **Used in** [news.py](../united/news.py): BBC Sport, The Guardian and Sky Sports are read this way every 15 minutes. Each is read separately, so one failing does not stop the rest.
+- **Why it matters:** an official feed is steadier and more polite than copying a web page, whose layout can change any day.
 
 ### Caching and change detection
 Keeping a result, and working it out again only when its inputs change.

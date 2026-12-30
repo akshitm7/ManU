@@ -133,18 +133,18 @@ select { font: 600 1.25rem/1.2 var(--display); padding: .35rem .5rem; border: 2p
 .man b { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; margin: 0 auto .2rem; border-radius: 50%; background: var(--red); color: #fff; border: 3px solid #fff; font: 600 1.05rem/1 var(--display); }
 .man:hover b { background: var(--deep); } .man[aria-pressed=true] b { background: #000; box-shadow: 0 0 0 4px var(--gold); }
 .man.strange b { background: #fff; color: var(--red); border: 3px dashed var(--red); } .man.strange[aria-pressed=true] b { background: #000; color: #fff; }
-.man span { display: inline-block; max-width: 100%; overflow-wrap: anywhere; font-size: .9rem; font-weight: 600; background: #fff; padding: 0 .25rem; }
+.man span { display: inline-block; white-space: nowrap; font-size: .9rem; font-weight: 600; background: #fff; padding: 0 .25rem; }
 .bench { list-style: none; margin: 0; padding: 0; max-height: 40rem; overflow-y: auto; }
 .bench button { display: block; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); padding: .5rem .6rem; }
 .bench b { margin-right: .6rem; } .bench button:hover small { color: #fff; }
 button:disabled { color: var(--soft); cursor: not-allowed; border-color: var(--line); } button:disabled:hover { background: #fff; } .bench button:disabled:hover small { color: var(--soft); }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1rem 0; }
 .go { background: var(--red); border-color: var(--red); color: #fff; font-size: 1.125rem; padding: .6rem 1.4rem; } .go:disabled { background: #ededed; }
-.odds { max-width: 52rem; min-width: 34rem; }
+.odds { max-width: 52rem; }
 .result { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem 1.25rem; margin: 1rem 0 .25rem; } .result strong { font: 700 clamp(1.75rem, 5vw, 2.75rem)/1.1 var(--display); font-stretch: 75%; } .result span { min-width: 6rem; }
 .feed { list-style: none; margin: 1rem 0; padding: 0; max-width: 48rem; max-height: 30rem; overflow-y: auto; }
 .feed li { display: grid; grid-template-columns: 3rem minmax(0, 1fr); padding: .45rem .5rem; border-top: 1px solid var(--line); } .feed .pause { font-weight: 600; }
 .feed .goal { font-weight: 600; } .feed .goal.ours { background: var(--red); color: #fff; } .feed .goal.theirs { background: #000; color: #fff; } .feed .goal small { color: inherit; }
 .style tbody td { font-size: 1.125rem; } .style .differs th, .style .differs td:nth-child(2) { font-weight: 700; } .style td:last-child { white-space: nowrap; }
 @media (max-width: 56rem) { .lab { grid-template-columns: minmax(0, 1fr); } .bench { max-height: 24rem; } }
-@media (max-width: 30rem) { .man { width: 4.6rem; } .man b { width: 2.4rem; height: 2.4rem; font-size: .95rem; } .man span { font-size: .78rem; } .pitch { aspect-ratio: 4 / 5.4; } }
+@media (max-width: 30rem) { .man { width: 4.6rem; } .man b { width: 2.4rem; height: 2.4rem; font-size: .95rem; } .man span { font-size: .78rem; padding: 0 .1rem; } .odds thead th { font-size: .75rem; } .odds tbody td { font-size: 1.05rem; } .odds td, .odds th { padding-right: .35rem; } .pitch { aspect-ratio: 4 / 5.4; } }

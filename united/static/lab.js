@@ -35,6 +35,9 @@ function item(p) {
   return li;
 }
 
+// While a place is being filled, the players who suit it and are fit come first.
+const suits = (p) => chosen === null ? 0 : (p.available ? 2 : 0) + (p.fits.includes(places()[chosen].role) ? 3 : 0);
+
 function draw() {
   men.forEach((man, i) => {
     const place = places()[i], p = players.get(slots[i]), strange = !p.fits.includes(place.role);
@@ -47,13 +50,16 @@ function draw() {
     man.setAttribute("aria-label", `${p.name}, ${lab.jobs[place.role]}${strange ? ", out of position" : ""}${p.note ? `, ${p.note.toLowerCase()}` : ""}`);
   });
   const focused = document.activeElement?.dataset?.code;
-  $("bench").replaceChildren(...lab.players.filter((p) => !slots.includes(p.code)).map(item));
+  $("bench").replaceChildren(...lab.players.filter((p) => !slots.includes(p.code)).sort((a, b) => suits(b) - suits(a)).map(item));
   if (focused) $("bench").querySelector(`[data-code="${focused}"]`)?.focus();
   $("shape").value = formation;
   const odd = slots.filter((c, i) => !players.get(c).fits.includes(places()[i].role)).map((c) => players.get(c).name);
+  const doubts = slots.map((c) => players.get(c)).filter((p) => /likely/.test(p.note)).map((p) => `${p.name} (${p.note})`);
+  const notes = [odd.length && `Out of position: ${odd.join(", ")}.`, doubts.length && `Doubtful: ${doubts.join(", ")}.`].filter(Boolean);
+  if (chosen !== null) $("bench").scrollTop = 0;
   $("hint").textContent = chosen !== null
     ? `Who plays instead of ${players.get(slots[chosen]).name}? Choose from the list, or another player on the pitch to swap places.`
-    : odd.length ? `Out of position: ${odd.join(", ")}.` : "Choose a player on the pitch, then who should take his place.";
+    : ["Choose a player on the pitch, then who should take his place.", ...notes].join(" ");
 }
 
 async function price() {
@@ -149,7 +155,7 @@ function show(match) {
     board("Full time");
     line(`Full time: ${home} ${score[0]}–${score[1]} ${away}.`, "", "pause");
     $("totals").textContent = `Possession: ${home} ${match.possession[0]}%, ${away} ${match.possession[1]}%. Shots: ${home} ${match.shots[0]}, ${away} ${match.shots[1]}.`;
-    $("play-status").textContent = `Simulated result: ${home} ${score[0]}–${score[1]} ${away}.`;
+    $("play-status").textContent = "That was one simulated match.";
     $("play").textContent = "Play it again";
     $("play").disabled = false;
   };
