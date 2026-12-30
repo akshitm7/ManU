@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Team lab, United command centre{% endblock %}
+{% block head %}{% if last %}<script src="/static/lab.js" defer></script>{% endif %}{% endblock %}
+{% block hero %}
+{% if not f %}<h1>Season finished</h1><p class="when">There is no match left to pick a team for.</p>
+{% elif not last %}<h1>Team lab</h1><p class="when">The line-ups are still being collected. This page fills in once United's last one has arrived.</p>
+{% else %}<h1>Pick your team for {{ opponent }}</h1>
+<p class="when">{{ when }}. You start with the eleven who faced {{ last.opponent }}: change players or shape, then play the match.</p>{% endif %}
+{% endblock %}
+{% block main %}
+{% if last %}
+<script type="application/json" id="lab-data">{{ data|tojson }}</script>
+{% if last.replaced %}<p class="notice" role="status">{% for out, in in last.replaced %}{{ in }} comes in for {{ out }}, who is not available.{% if not loop.last %} {% endif %}{% endfor %}</p>{% endif %}
+<div class="lab">
+  <section aria-labelledby="team-title">
+    <div class="lab-head"><h2 id="team-title">Your team</h2>
+      <label class="shape">Formation <select id="shape">{% for name in data.formations %}<option{% if name == last.formation %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label></div>
+    <div class="pitch" id="pitch">
+      <svg viewBox="0 0 100 120" preserveAspectRatio="none" aria-hidden="true"><path d="M1 1h98v118H1zM1 60h98M22 119v-19h56v19M37 119v-7h26v7M22 1v19h56V1M37 1v7h26V1"/><ellipse cx="50" cy="60" rx="13" ry="13"/></svg>
+      {% for s in slots %}<button type="button" class="man" data-slot="{{ loop.index0 }}" style="left:{{ s.x }}%;bottom:{{ s.y }}%" aria-pressed="false"><b>{{ s.role }}</b><span>{{ names[last.eleven[loop.index0]] }}</span></button>
+      {% endfor %}
+    </div>
+    <p id="hint" class="note" role="status">Choose a player on the pitch, then who should take his place.</p>
+    <p class="actions"><button type="button" id="back">Back to last line-up</button>{% if data.saved %} <button type="button" id="mine">Show my saved team</button>{% endif %}</p>
+  </section>
+  <section aria-labelledby="bench-title">
+    <h2 id="bench-title">Everyone else</h2>
+    <ul class="bench" id="bench"></ul>
+  </section>
+</div>
+<section>
+  <h2>What it does to the odds</h2>
+  <div class="scroll"><table class="worth odds">
+    <thead><tr><td></td><th scope="col">Win</th><th scope="col">Draw</th><th scope="col">Lose</th><th scope="col">United's goals</th><th scope="col">{{ opponent }}'s goals</th></tr></thead>
+    <tbody><tr><th scope="row">Last line-up</th>{% for c in data.base.chances %}<td>{{ c }}%</td>{% endfor %}{% for g in data.base.goals %}<td>{{ "%.2f"|format(g) }}</td>{% endfor %}</tr>
+    <tr class="now" id="yours"><th scope="row">Your team</th>{% for c in data.base.chances %}<td>{{ c }}%</td>{% endfor %}{% for g in data.base.goals %}<td>{{ "%.2f"|format(g) }}</td>{% endfor %}</tr></tbody>
+  </table></div>
+  <p class="note">This is an experiment. Tried on {{ test.matches }} matches of 2025/26, moving the odds with the line-up made them {% if test.gain < 0 %}slightly worse{% else %}no clearly better{% endif %}, so use it to explore ideas, not to forecast. The odds on the other pages never use it.</p>
+  <details><summary>How a change moves the odds</summary>
+    <p class="note">One player rarely decides a match, so most swaps move the odds by a point or two. Losing a tenth of the team's usual goal threat has gone with about 3% fewer goals, and losing a tenth of its usual defence with about 3% more conceded. A shape has no effect of its own: it matters only when it puts players where they do not usually play.</p></details>
+</section>
+<section>
+  <h2>Play the match</h2>
+  <p class="actions"><button type="button" id="play" class="go">Play the match</button> <button type="button" id="skip" hidden>Skip to full time</button></p>
+  <p id="play-status" role="status"></p>
+  <div id="match" hidden>
+    <p class="result"><span id="clock"></span> <strong id="result"></strong></p>
+    <p id="totals" class="note"></p>
+    <ol class="feed" id="feed"></ol>
+  </div>
+  <p class="note">Every match here is simulated: one possible game, drawn from the odds above. Play it again and it will go differently.</p>
+</section>
+<div class="columns even">
+<section>
+  <h2>How {{ manager }}'s United play</h2>
+  {% if style %}
+  <div class="scroll"><table class="worth wide style">
+    <thead><tr><td></td><th scope="col">United</th><th scope="col">League</th><th scope="col">Likely range</th></tr></thead>
+    <tbody>{% for m in card %}<tr{% if m.differs %} class="differs"{% endif %}><th scope="row">{{ m.label }}</th><td>{{ m.value }}</td><td>{{ m.league }}</td><td>{{ m.range }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="note">From {{ style.matches }} match{{ "es" if style.matches != 1 }} since {{ since.day }} {{ since.strftime("%B %Y") }}, so each number is pulled towards the league average until there is more to go on. Bold means a clear difference from the league.{% if style.formation %} Most used shape: {{ style.formation }}.{% endif %}</p>
+  <p class="note">The simulation plays this way, and {{ opponent }} play their own. It decides who has the ball and how chances come, not how many goals to expect.</p>
+  {% else %}<p>His style is still being measured from this season's matches.</p>{% endif %}
+</section>
+<section>
+  <h2>Save it as your call</h2>
+  <p>Your score and this team go to <a href="/calls">My calls</a>. You can change them until kick-off.</p>
+  <form id="lab-call" class="call">
+    <label>{{ f.home }} <input type="number" name="home" min="0" max="10" required></label>
+    <label><input type="number" name="away" min="0" max="10" required> {{ f.away }}</label>
+    <button>Save call and team</button>
+  </form>
+  <p id="lab-call-status" role="status"></p>
+</section>
+</div>
+{% endif %}
+{% endblock %}

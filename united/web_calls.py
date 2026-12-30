@@ -9,23 +9,18 @@ from united.calls import Closed, best_call, save_call, standings
 from united.jobs import current_season, next_fixture
 from united.store import Store
 from united.strength import Strengths, score_matrix
+from united.web_lab import Team, own_page
 
 
 class NewCall(BaseModel):
     fixture: StrictInt
     home: StrictInt = Field(ge=0, le=10)
     away: StrictInt = Field(ge=0, le=10)
-
-
-def own_page(request: Request) -> None:
-    """Refuse a request sent by another website open in the same browser."""
-    origin = request.headers.get("origin")
-    if origin and origin != f"http://{request.headers['host']}":
-        raise HTTPException(403, "This request came from another site.")
+    lineup: Team | None = None
 
 
 def add_call_pages(app: FastAPI, store: Store, clock: Callable[[], datetime], show: Callable,
-                   strengths: Callable[[], Strengths], when: Callable) -> None:
+                   strengths: Callable[[], Strengths], when: Callable, check_team: Callable[[Team], None]) -> None:
     @app.get("/calls")
     def calls(request: Request):
         now = clock()
@@ -48,7 +43,12 @@ def add_call_pages(app: FastAPI, store: Store, clock: Callable[[], datetime], sh
         try:
             if not f:
                 raise Closed("There is no such United match.")
-            save_call(store, season, f.id, (new.home, new.away), best_call(score_matrix(strengths(), f.home, f.away)), None, now)
+            if new.lineup:
+                check_team(new.lineup)
+                lineup = new.lineup.model_dump()
+            else:  # changing the score on this page keeps a line-up chosen in the lab
+                lineup = next((c.lineup for c in store.calls(season) if c.fixture == f.id), None)
+            save_call(store, season, f.id, (new.home, new.away), best_call(score_matrix(strengths(), f.home, f.away)), lineup, now)
         except Closed as e:
             raise HTTPException(409, str(e)) from e
         return {"saved": True}

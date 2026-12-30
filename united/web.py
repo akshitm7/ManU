@@ -20,7 +20,9 @@ from united.jobs import MODEL, SIMS, chances, current_season, history, next_fixt
 from united.season import simulate, table
 from united.store import Store
 from united.strength import Strengths, fit
+from united.lab_check import RESULT as LAB_CHECK
 from united.web_calls import add_call_pages
+from united.web_lab import add_lab_pages
 from united.web_news import add_news_pages, official
 from united.web_players import absences, add_player_pages
 from united.web_signings import add_signing_pages, weakest
@@ -153,7 +155,9 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
             raise HTTPException(409, "The odds are not ready yet.")
         with fitting:
             if fitted.get("id") != newest() or "strengths" not in fitted:
-                fitted.update(id=newest(), strengths=fit(history(store, current_season(store, clock())), clock(), MODEL))
+                found = next(s for s in odds_snapshots() if s["id"] == newest())
+                # As of that moment, so these agree exactly with the odds on show.
+                fitted.update(id=found["id"], strengths=fit(history(store, found["season"]), datetime.fromisoformat(found["as_of"]), MODEL))
             return fitted["strengths"]
 
     def show(request: Request, name: str, **values):
@@ -217,7 +221,7 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
     @app.get("/accuracy")
     def accuracy(request: Request):
         preds = live_predictions(store)
-        return show(request, "accuracy", value=json.loads(VALUE_BACKTEST.read_text(encoding="utf-8"))["held_out"],
+        return show(request, "accuracy", lab=json.loads(LAB_CHECK.read_text(encoding="utf-8")), value=json.loads(VALUE_BACKTEST.read_text(encoding="utf-8"))["held_out"],
                     ratings=json.loads(PLAYER_BACKTEST.read_text(encoding="utf-8")),
                     backtest=json.loads(BACKTEST.read_text(encoding="utf-8")),
                     live=score(preds), waiting=len(store.snapshots("prediction")) - len(preds))
@@ -244,5 +248,6 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
     add_player_pages(app, store, clock, show)
     add_signing_pages(app, store, clock, show)
     add_news_pages(app, store, clock, show)
-    add_call_pages(app, store, clock, show, strengths, when)
+    check_team = add_lab_pages(app, store, clock, show, strengths, when, whole_percentages, percent)
+    add_call_pages(app, store, clock, show, strengths, when, check_team)
     return app

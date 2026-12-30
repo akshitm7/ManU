@@ -1,0 +1,196 @@
+const lab = JSON.parse(document.getElementById("lab-data").textContent);
+const $ = (id) => document.getElementById(id);
+const men = [...document.querySelectorAll(".man")];
+const players = new Map(lab.players.map((p) => [p.code, p]));
+const saved = lab.saved;
+let formation = lab.last.formation, slots = [...lab.last.slots], chosen = null, latest = 0, timer = null;
+
+const places = () => lab.formations[formation];
+const team = () => ({ formation, slots });
+const isLast = () => formation === lab.last.formation && slots.every((c, i) => c === lab.last.slots[i]);
+
+async function send(path, body) {
+  let response;
+  try {
+    response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch { throw new Error("The app is not responding. Check that it is still running."); }
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "That did not work. Reload the page and try again.");
+  return result;
+}
+
+function item(p) {
+  const li = document.createElement("li"), button = document.createElement("button");
+  const name = document.createElement("b"), about = document.createElement("small");
+  button.type = "button";
+  button.dataset.code = p.code;
+  name.textContent = p.name;
+  const place = chosen === null ? null : places()[chosen].role;
+  const wrongGoal = place && (place === "GK") !== (p.role === "GK");
+  const strange = place && !wrongGoal && !p.fits.includes(place);
+  about.textContent = [lab.jobs[p.role], p.note.toLowerCase(), strange && p.available ? "out of position here" : ""].filter(Boolean).join(", ");
+  button.disabled = !p.available || Boolean(wrongGoal);
+  button.append(name, about);
+  li.append(button);
+  return li;
+}
+
+function draw() {
+  men.forEach((man, i) => {
+    const place = places()[i], p = players.get(slots[i]), strange = !p.fits.includes(place.role);
+    man.style.left = `${place.x}%`;
+    man.style.bottom = `${place.y}%`;
+    man.querySelector("b").textContent = place.role;
+    man.querySelector("span").textContent = p.name;
+    man.classList.toggle("strange", strange);
+    man.setAttribute("aria-pressed", String(chosen === i));
+    man.setAttribute("aria-label", `${p.name}, ${lab.jobs[place.role]}${strange ? ", out of position" : ""}${p.note ? `, ${p.note.toLowerCase()}` : ""}`);
+  });
+  const focused = document.activeElement?.dataset?.code;
+  $("bench").replaceChildren(...lab.players.filter((p) => !slots.includes(p.code)).map(item));
+  if (focused) $("bench").querySelector(`[data-code="${focused}"]`)?.focus();
+  $("shape").value = formation;
+  const odd = slots.filter((c, i) => !players.get(c).fits.includes(places()[i].role)).map((c) => players.get(c).name);
+  $("hint").textContent = chosen !== null
+    ? `Who plays instead of ${players.get(slots[chosen]).name}? Choose from the list, or another player on the pitch to swap places.`
+    : odd.length ? `Out of position: ${odd.join(", ")}.` : "Choose a player on the pitch, then who should take his place.";
+}
+
+async function price() {
+  const mine = ++latest, cells = $("yours").querySelectorAll("td");
+  try {
+    const r = isLast() ? lab.base : await send("/api/lab/odds", team());
+    if (mine !== latest) return;
+    [...r.chances.map((c) => `${c}%`), ...r.goals.map((g) => g.toFixed(2))].forEach((text, i) => { cells[i].textContent = text; });
+    $("play").disabled = false;
+  } catch (e) {
+    if (mine !== latest) return;
+    cells.forEach((c) => { c.textContent = "–"; });
+    $("play").disabled = true;
+    $("hint").textContent = e.message;
+  }
+}
+
+function changed() {
+  if (isLast()) delete document.body.dataset.unsaved; else document.body.dataset.unsaved = "yes";
+  stopMatch();
+  $("match").hidden = true;
+  $("play").textContent = "Play the match";
+  draw();
+  price();
+}
+
+men.forEach((man, i) => man.addEventListener("click", () => {
+  if (chosen === null) { chosen = i; draw(); return; }
+  if (chosen === i) { chosen = null; draw(); return; }
+  if ((places()[i].role === "GK") !== (places()[chosen].role === "GK")) {
+    chosen = i; draw(); return; // a goalkeeper cannot swap places, so start again from this player
+  }
+  [slots[i], slots[chosen]] = [slots[chosen], slots[i]];
+  chosen = null;
+  changed();
+}));
+
+$("bench").addEventListener("click", (e) => {
+  const button = e.target.closest("button");
+  if (!button) return;
+  if (chosen === null) { $("hint").textContent = `First choose who ${button.querySelector("b").textContent} should replace on the pitch.`; return; }
+  const at = chosen;
+  slots[at] = Number(button.dataset.code);
+  chosen = null;
+  changed();
+  men[at].focus();
+});
+
+$("shape").addEventListener("change", async (e) => {
+  const wanted = e.target.value, mine = ++latest;
+  try {
+    const r = await send("/api/lab/arrange", { formation: wanted, slots });
+    if (mine !== latest) return;
+    formation = wanted; slots = r.slots; chosen = null;
+    changed();
+  } catch (error) { e.target.value = formation; $("hint").textContent = error.message; }
+});
+
+function use(t) { formation = t.formation; slots = [...t.slots]; chosen = null; changed(); }
+$("back").addEventListener("click", () => use(lab.last));
+$("mine")?.addEventListener("click", () => {
+  if (saved.slots.every((c) => players.has(c)) && lab.formations[saved.formation]) use(saved);
+  else $("hint").textContent = "Someone in your saved team is no longer in the squad, so it cannot be shown.";
+});
+
+// --- The match ---
+function stopMatch() { clearTimeout(timer); timer = null; $("skip").hidden = true; }
+
+function line(text, minute, kind) {
+  const li = document.createElement("li"), time = document.createElement("small"), words = document.createElement("span");
+  time.textContent = minute; words.textContent = text; li.className = kind; li.append(time, words);
+  $("feed").prepend(li);
+}
+
+function show(match) {
+  stopMatch();
+  $("feed").replaceChildren();
+  $("match").hidden = false;
+  $("totals").textContent = "";
+  const score = [0, 0], [home, away] = match.teams;
+  const half = { minute: 45.5, half: true };
+  const steps = [...match.events.filter((e) => e.minute <= 45), half, ...match.events.filter((e) => e.minute > 45)];
+  const board = (clock) => { $("clock").textContent = clock; $("result").textContent = `${home} ${score[0]}–${score[1]} ${away}`; };
+  const step = (e) => {
+    if (e.half) { line(`Half-time: ${home} ${score[0]}–${score[1]} ${away}.`, "", "pause"); board("Half-time"); return; }
+    if (e.result === "goal") score[e.side]++;
+    line(e.text, `${e.minute}′`, `${e.result === "goal" ? "goal" : "chance"} ${(e.side === 0) === lab.home ? "ours" : "theirs"}`);
+    board(`${e.minute}′`);
+  };
+  const finish = () => {
+    stopMatch();
+    steps.splice(0).forEach(step);
+    board("Full time");
+    line(`Full time: ${home} ${score[0]}–${score[1]} ${away}.`, "", "pause");
+    $("totals").textContent = `Possession: ${home} ${match.possession[0]}%, ${away} ${match.possession[1]}%. Shots: ${home} ${match.shots[0]}, ${away} ${match.shots[1]}.`;
+    $("play-status").textContent = `Simulated result: ${home} ${score[0]}–${score[1]} ${away}.`;
+    $("play").textContent = "Play it again";
+    $("play").disabled = false;
+  };
+  board("Kick-off");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { finish(); return; }
+  $("skip").hidden = false;
+  $("skip").onclick = () => { finish(); $("play").focus(); };
+  const next = () => {
+    if (!steps.length) { finish(); return; }
+    const e = steps.shift();
+    step(e);
+    timer = setTimeout(next, e.result === "goal" ? 1800 : 550);
+  };
+  timer = setTimeout(next, 600);
+}
+
+$("play").addEventListener("click", async () => {
+  stopMatch();
+  $("play").disabled = true;
+  $("play-status").textContent = "";
+  const played = JSON.stringify(team());
+  try {
+    const match = await send("/api/lab/play", team());
+    if (played !== JSON.stringify(team())) return; // the team changed meanwhile
+    document.body.dataset.unsaved = "yes"; // keep the match on the page
+    show(match);
+  } catch (e) { $("play-status").textContent = e.message; $("play").disabled = false; }
+});
+
+// --- Saving ---
+const labCall = $("lab-call");
+labCall.addEventListener("input", () => { document.body.dataset.unsaved = "yes"; });
+labCall.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const status = $("lab-call-status"), { home, away } = labCall.elements, mine = team();
+  status.textContent = "Saving…";
+  try {
+    await send("/api/call", { fixture: lab.fixture, home: +home.value, away: +away.value, lineup: { ...mine, slots: [...mine.slots] } });
+    delete document.body.dataset.unsaved;
+    status.textContent = `Saved ${home.value}–${away.value} with your ${mine.formation}.`;
+  } catch (error) { status.textContent = error.message; }
+});
+
+draw();

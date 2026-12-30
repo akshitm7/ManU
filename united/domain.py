@@ -69,6 +69,10 @@ def canonical(source: str, name: str) -> str:
         raise UnknownTeam(f"{source} sent an unknown club: {name}") from None
 
 
+def espn_name(name: str) -> str:
+    return _CLUBS[name][1]
+
+
 def past_club(name: str) -> str:
     """FPL's name for a club in an earlier season. Clubs since relegated already match, bar one."""
     return "Sheffield United" if name == "Sheffield Utd" else _LOOKUP["fpl"].get(name, name)
