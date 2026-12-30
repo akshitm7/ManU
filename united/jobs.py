@@ -2,6 +2,7 @@
 import hashlib
 import json
 import logging
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -13,7 +14,8 @@ from united.config import FIRST_SEASON, TEAM, season_code
 from united.domain import CLUBS, Fixture, Match
 from united.lineup import update_forecasts
 from united.lineups import (
-    FIRST_YEAR, LEAGUES, ROSTER, SCOREBOARD, SUMMARY, TEAMS, parse_roster, parse_scoreboard, parse_summary, parse_teams,
+    FIRST_YEAR, LEAGUES, PLAYER_STATS, ROSTER, SCOREBOARD, SUMMARY, TEAMS, parse_player_stats, parse_roster, parse_scoreboard,
+    parse_summary, parse_teams,
 )
 from united.players import (
     FIRST_PLAYER_SEASON, GAMEWEEK, HISTORY, PAST, PAST_IDS, PAST_MATCHES, parse_gameweek,
@@ -41,11 +43,14 @@ EVERY = {
     "past_players": timedelta(hours=24),
     "league_matches": timedelta(hours=6),
     "rosters": timedelta(days=7),
+    "player_stats": timedelta(days=7),
 }
 URGENT = {"scores": timedelta(seconds=60), "players": timedelta(minutes=5), "league_matches": timedelta(seconds=15)}
-QUIET = ("league_matches", "rosters")  # large downloads, never run while a match is live
+QUIET = ("league_matches", "rosters", "player_stats")  # large downloads, never run while a match is live
+AFTER_LINEUPS = ("player_stats",)  # these wait until the first download has finished
 AT_ONCE = 6  # requests to ESPN
 TRIES = 3  # for a match without usable line-ups: ESPN may publish them late
+REGULAR = 450  # league minutes this season before a player is considered
 MATCHES_A_RUN = 300  # so that other jobs keep their timing during the first download
 RETRY = timedelta(minutes=5)
 FREEZE_BEFORE = timedelta(hours=48)
@@ -184,6 +189,10 @@ def missing_matches(store: Store, again: bool = False) -> list[str]:
     return [i for ids in progress["listed"].values() for i in ids if i.split("/")[1] not in done]
 
 
+def lineups_ready(store: Store) -> bool:
+    return bool(store.held_match_ids()) and not missing_matches(store)
+
+
 def _league_matches(store: Store, client: httpx.Client, now: datetime) -> None:
     """List every completed match, then download a portion of those we do not hold."""
     progress = _collection(store)
@@ -232,6 +241,29 @@ def _rosters(store: Store, client: httpx.Client, now: datetime) -> None:
         store.save_targets([t for roster in found for t in roster])
 
 
+def _player_stats(store: Store, client: httpx.Client, now: datetime) -> None:
+    """Season totals for every regular player, used as evidence beside a suggested signing."""
+    season, minutes, where = current_season(store, now), Counter(), {}
+    for m in store.league_matches():
+        if m.season == season:
+            for s in m.spells:
+                minutes[s.player] += s.off - s.on
+                where[s.player] = m.league  # the league he played in last
+
+    def get(player: str) -> tuple[str, dict]:
+        url = PLAYER_STATS.format(league=where[player], year=2000 + int(season[:2]), player=player)
+        try:
+            return player, parse_player_stats(fetch(client, url))
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code == 404:  # a few players have none
+                return player, {}
+            raise
+
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        found = {p: stats for p, stats in pool.map(get, [p for p, n in minutes.items() if n >= REGULAR]) if stats}
+    store.replace_snapshot("player_stats", now, {"season": season, "players": found})
+
+
 def _awaiting_players(store: Store, season: str, now: datetime) -> bool:
     """A United match has just finished and its player numbers are not in yet."""
     recent = [f for f in store.fixtures(season) if f.finished and TEAM in (f.home, f.away) and f.kickoff
@@ -241,7 +273,8 @@ def _awaiting_players(store: Store, season: str, now: datetime) -> bool:
 
 
 _JOBS = {"fpl": _fpl, "football_data": _football_data, "table": _table, "scores": _scores, "players": _players,
-         "past_players": _past_players, "league_matches": _league_matches, "rosters": _rosters}
+         "past_players": _past_players, "league_matches": _league_matches, "rosters": _rosters,
+         "player_stats": _player_stats}
 
 
 def _explain(e: Exception) -> str:
@@ -258,7 +291,7 @@ def run_due(store: Store, client: httpx.Client, now: datetime) -> list[str]:
     for name, job in _JOBS.items():
         season = current_season(store, now)
         live = is_live(store.fixtures(season), now)
-        if live and name in QUIET:
+        if name in QUIET and (live or name in AFTER_LINEUPS and not lineups_ready(store)):
             continue
         urgent = {"scores": lambda: live, "players": lambda: _awaiting_players(store, season, now),
                   "league_matches": lambda: bool(missing_matches(store))}.get(name, lambda: False)()

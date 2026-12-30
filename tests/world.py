@@ -152,6 +152,8 @@ class World:
                 {"id": i, "season": {"year": 2022}, "status": {"type": {"completed": True}}} for i in ids]})
         if "summary?event=" in url:
             return httpx.Response(200, json=summary(url.split("event=")[1]))
+        if "/athletes/" in url:
+            return httpx.Response(200, content=(Path(__file__).parent / "fixtures" / "espn_player_stats.json").read_bytes())
         if "/roster" in url:
             return httpx.Response(200, json={"team": {"displayName": f"Club {league}"}, "athletes": [
                 {"id": f"{league}-{i}", "displayName": f"Player {i}", "age": 20 + i} for i in range(3)]})

@@ -8,7 +8,7 @@ import pytest
 from tests.world import NOW
 from united import jobs
 from united.jobs import run_due
-from united.lineups import parse_roster, parse_scoreboard, parse_summary, parse_teams
+from united.lineups import parse_player_stats, parse_roster, parse_scoreboard, parse_summary, parse_teams
 from united.sources import BadPayload
 
 HERE = Path(__file__).parent / "fixtures"
@@ -99,7 +99,7 @@ def test_roster():
     assert [(t.player, t.age, t.club, t.league) for t in parse_roster(raw, "fra.1")] == [("5", 24, "Lens", "fra.1"), ("6", None, "Lens", "fra.1")]
 
 
-@pytest.mark.parametrize("parse", [parse_summary, parse_scoreboard, parse_teams, lambda raw: parse_roster(raw, "x")])
+@pytest.mark.parametrize("parse", [parse_player_stats, parse_summary, parse_scoreboard, parse_teams, lambda raw: parse_roster(raw, "x")])
 def test_maintenance_page_is_rejected(parse):
     with pytest.raises(BadPayload):
         parse(b"<!DOCTYPE html>We will come back soon")
@@ -110,7 +110,7 @@ def test_maintenance_page_is_rejected(parse):
 @pytest.fixture
 def only_big_five(monkeypatch):
     """Leave out the jobs that rebuild the season odds, which take seconds."""
-    monkeypatch.setattr(jobs, "_JOBS", {k: jobs._JOBS[k] for k in ("fpl", "scores", "league_matches", "rosters")})
+    monkeypatch.setattr(jobs, "_JOBS", {k: jobs._JOBS[k] for k in ("fpl", "scores", "league_matches", "rosters", "player_stats")})
 
 
 def asked(world):
@@ -174,3 +174,26 @@ def test_download_waits_while_a_match_is_live(empty, client, world, only_big_fiv
 def test_current_clubs_are_saved(store):
     targets = store.targets()
     assert targets and {t.league for t in targets} == {"eng.1", "esp.1", "ger.1", "ita.1", "fra.1"}
+
+
+def test_player_stats():
+    stats = parse_player_stats((HERE / "espn_player_stats.json").read_bytes())
+    assert (stats["minutes"], stats["totalTackles"], stats["recoveries"]) == (1260, 23, 51)
+
+
+def test_stats_are_collected_for_regulars_only(empty, client, world, only_big_five, monkeypatch):
+    monkeypatch.setattr(jobs, "REGULAR", 100)
+    monkeypatch.setattr(jobs, "current_season", lambda store, now: "2223")
+    run_due(empty, client, NOW)
+    saved = empty.snapshots("player_stats")[-1]["players"]
+    minutes = {}
+    for m in empty.league_matches():
+        for s in m.spells:
+            minutes[s.player] = minutes.get(s.player, 0) + s.off - s.on
+    assert set(saved) == {p for p, n in minutes.items() if n >= 100} and len(saved) < len(minutes)
+
+
+def test_stats_wait_for_the_lineups(empty, client, world, only_big_five, monkeypatch):
+    monkeypatch.setattr(jobs, "MATCHES_A_RUN", 5)
+    run_due(empty, client, NOW)
+    assert empty.job("player_stats").last_attempt is None and empty.job("player_stats").error is None

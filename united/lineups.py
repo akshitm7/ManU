@@ -11,6 +11,8 @@ SCOREBOARD = SITE + "/scoreboard?dates={year}&limit=1000"
 SUMMARY = SITE + "/summary?event={match}"
 TEAMS = SITE + "/teams"
 ROSTER = SITE + "/teams/{team}/roster"
+PLAYER_STATS = ("https://sports.core.api.espn.com/v2/sports/soccer/leagues/{league}/seasons/{year}/types/1/athletes/"
+                "{player}/statistics")
 LEAGUES = {"eng.1": "Premier League", "esp.1": "La Liga", "ger.1": "Bundesliga", "ita.1": "Serie A", "fra.1": "Ligue 1"}
 FIRST_YEAR = 2022
 _ROLES = {
@@ -132,6 +134,15 @@ def parse_summary(raw: bytes) -> LeagueMatch | None:
     return LeagueMatch(header["id"], header["league"]["slug"], season_code(datetime(year, 8, 1).date()),
                        datetime.fromisoformat(game["date"]), clubs["home"]["team"]["displayName"],
                        clubs["away"]["team"]["displayName"], tuple(spells), tuple(goals))
+
+
+@strict
+def parse_player_stats(raw: bytes) -> dict[str, float]:
+    """One player's season totals. This season only: ESPN's defensive numbers are incomplete before 2025/26."""
+    found = {s["name"]: float(s.get("value") or 0) for c in json.loads(raw)["splits"]["categories"] for s in c["stats"]}
+    if "minutes" not in found:
+        raise BadPayload("no minutes")
+    return found
 
 
 @strict
