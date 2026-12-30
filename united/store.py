@@ -12,6 +12,7 @@ from united.domain import Fixture, Match
 from united.lineups import LeagueMatch, Spell, Target
 from united.news import KEEP, Story
 from united.players import PlayerMatch, SquadPlayer
+from united.styles import TeamMatch
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS matches (
@@ -34,6 +35,7 @@ CREATE TABLE IF NOT EXISTS squad (
 CREATE TABLE IF NOT EXISTS league_matches (
     id TEXT PRIMARY KEY, league TEXT, season TEXT, kickoff TEXT, home TEXT, away TEXT, spells TEXT, goals TEXT);
 CREATE TABLE IF NOT EXISTS targets (player TEXT PRIMARY KEY, name TEXT, age INT, club TEXT, league TEXT);
+CREATE TABLE IF NOT EXISTS styles (match TEXT PRIMARY KEY, season TEXT, teams TEXT);
 CREATE TABLE IF NOT EXISTS stories (link TEXT PRIMARY KEY, title TEXT, source TEXT, official INT, at TEXT);
 CREATE TABLE IF NOT EXISTS calls (
     season TEXT, fixture INT, home INT, away INT, model_home INT, model_away INT, lineup TEXT, saved_at TEXT,
@@ -187,6 +189,21 @@ class Store:
         with self._db() as db:
             rows = db.execute("SELECT * FROM stories WHERE at >= ? ORDER BY at DESC, link", (_iso(since.astimezone(timezone.utc)),)).fetchall()
         return [Story(*r[:3], bool(r[3]), _time(r[4])) for r in rows]
+
+    def save_styles(self, season: str, found: dict[str, list[TeamMatch]]) -> None:
+        """By match. One without usable numbers is saved empty, so it is not asked for again."""
+        rows = [(match, season, json.dumps([{**vars(t), "kickoff": _iso(t.kickoff)} for t in teams])) for match, teams in found.items()]
+        with self._db() as db:
+            db.executemany("INSERT OR REPLACE INTO styles VALUES (?,?,?)", rows)
+
+    def style_ids(self) -> set[str]:
+        with self._db() as db:
+            return {r[0] for r in db.execute("SELECT match FROM styles")}
+
+    def styles(self, season: str) -> list[TeamMatch]:
+        with self._db() as db:
+            rows = db.execute("SELECT teams FROM styles WHERE season = ?", (season,)).fetchall()
+        return [TeamMatch(**{**t, "kickoff": _time(t["kickoff"])}) for r in rows for t in json.loads(r[0])]
 
     def save_call(self, c: Call) -> None:
         with self._db() as db:

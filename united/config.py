@@ -3,6 +3,8 @@ from datetime import date
 from pathlib import Path
 
 TEAM = "Man United"
+# Change this line when United change manager: his name, and the day he took over.
+MANAGER = ("Mauricio Pochettino", date(2026, 11, 13))
 HOST, PORT = "127.0.0.1", 8717
 DATA_DIR = Path.home() / ".united"
 DB_PATH = DATA_DIR / "united.db"

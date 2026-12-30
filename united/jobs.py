@@ -30,6 +30,7 @@ from united.sources import (
     parse_espn_scores, parse_espn_table, parse_football_data, parse_fpl_fixtures,
 )
 from united.store import JobState, Store
+from united.styles import parse_style
 from united.strength import ModelConfig, Strengths, fit, outcome_probs
 
 log = logging.getLogger(__name__)
@@ -46,11 +47,12 @@ EVERY = {
     "past_players": timedelta(hours=24),
     "news": timedelta(minutes=15),
     "league_matches": timedelta(hours=6),
+    "styles": timedelta(hours=1),
     "rosters": timedelta(days=7),
     "player_stats": timedelta(days=7),
 }
 URGENT = {"scores": timedelta(seconds=60), "players": timedelta(minutes=5), "league_matches": timedelta(seconds=15)}
-QUIET = ("league_matches", "rosters", "player_stats")  # large downloads, never run while a match is live
+QUIET = ("league_matches", "styles", "rosters", "player_stats")  # large downloads, never run while a match is live
 AFTER_LINEUPS = ("player_stats",)  # these wait until the first download has finished
 AT_ONCE = 6  # requests to ESPN
 BATCH = 50  # saved and checked for an outage after each
@@ -310,6 +312,15 @@ def _each(get: Callable, items: list) -> tuple[dict, list]:
     return found, list(failed)
 
 
+def _styles(store: Store, client: httpx.Client, now: datetime) -> None:
+    """How both teams played in each of this season's Premier League matches not looked at yet."""
+    season, held = current_season(store, now), store.style_ids()
+    wanted = [m.id for m in store.league_matches(season) if m.league == "eng.1" and m.id not in held]
+    for start in range(0, len(wanted), BATCH):
+        found, _ = _each(lambda i: parse_style(fetch(client, SUMMARY.format(league="eng.1", match=i))), wanted[start:start + BATCH])
+        store.save_styles(season, found)
+
+
 def _clubs(client: httpx.Client) -> dict[tuple[str, str], str]:
     """Each club's id by league and name."""
     with ThreadPoolExecutor(AT_ONCE) as pool:
@@ -398,7 +409,7 @@ def _awaiting_players(store: Store, season: str, now: datetime) -> bool:
 
 
 _JOBS = {"fpl": _fpl, "football_data": _football_data, "table": _table, "scores": _scores, "players": _players,
-         "past_players": _past_players, "news": _news, "league_matches": _league_matches, "rosters": _rosters,
+         "past_players": _past_players, "news": _news, "league_matches": _league_matches, "styles": _styles, "rosters": _rosters,
          "player_stats": _player_stats}
 
 

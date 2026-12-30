@@ -1,0 +1,817 @@
+{
+ "header": {
+  "id": "401879195",
+  "season": {
+   "year": 2026,
+   "current": true,
+   "type": 14308,
+   "name": "2026-27 English Premier League"
+  },
+  "league": {
+   "slug": "eng.1"
+  },
+  "competitions": [
+   {
+    "date": "2026-12-27T16:30Z",
+    "competitors": [
+     {
+      "homeAway": "home",
+      "team": {
+       "displayName": "Manchester United"
+      }
+     },
+     {
+      "homeAway": "away",
+      "team": {
+       "displayName": "Nottingham Forest"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "boxscore": {
+  "teams": [
+   {
+    "team": {
+     "displayName": "Manchester United"
+    },
+    "statistics": [
+     {
+      "name": "foulsCommitted",
+      "displayValue": "9"
+     },
+     {
+      "name": "yellowCards",
+      "displayValue": "2"
+     },
+     {
+      "name": "redCards",
+      "displayValue": "0"
+     },
+     {
+      "name": "offsides",
+      "displayValue": "3"
+     },
+     {
+      "name": "wonCorners",
+      "displayValue": "7"
+     },
+     {
+      "name": "saves",
+      "displayValue": "3"
+     },
+     {
+      "name": "possessionPct",
+      "displayValue": "55.1"
+     },
+     {
+      "name": "totalShots",
+      "displayValue": "16"
+     },
+     {
+      "name": "shotsOnTarget",
+      "displayValue": "3"
+     },
+     {
+      "name": "shotPct",
+      "displayValue": "0.2"
+     },
+     {
+      "name": "penaltyKickGoals",
+      "displayValue": "0"
+     },
+     {
+      "name": "penaltyKickShots",
+      "displayValue": "0"
+     },
+     {
+      "name": "accuratePasses",
+      "displayValue": "426"
+     },
+     {
+      "name": "totalPasses",
+      "displayValue": "528"
+     },
+     {
+      "name": "passPct",
+      "displayValue": "0.8"
+     },
+     {
+      "name": "accurateCrosses",
+      "displayValue": "5"
+     },
+     {
+      "name": "totalCrosses",
+      "displayValue": "15"
+     },
+     {
+      "name": "crossPct",
+      "displayValue": "0.3"
+     },
+     {
+      "name": "totalLongBalls",
+      "displayValue": "44"
+     },
+     {
+      "name": "accurateLongBalls",
+      "displayValue": "12"
+     },
+     {
+      "name": "longballPct",
+      "displayValue": "0.3"
+     },
+     {
+      "name": "blockedShots",
+      "displayValue": "7"
+     },
+     {
+      "name": "effectiveTackles",
+      "displayValue": "11"
+     },
+     {
+      "name": "totalTackles",
+      "displayValue": "16"
+     },
+     {
+      "name": "tacklePct",
+      "displayValue": "0.7"
+     },
+     {
+      "name": "interceptions",
+      "displayValue": "10"
+     },
+     {
+      "name": "effectiveClearance",
+      "displayValue": "21"
+     },
+     {
+      "name": "totalClearance",
+      "displayValue": "21"
+     }
+    ]
+   },
+   {
+    "team": {
+     "displayName": "Nottingham Forest"
+    },
+    "statistics": [
+     {
+      "name": "foulsCommitted",
+      "displayValue": "14"
+     },
+     {
+      "name": "yellowCards",
+      "displayValue": "2"
+     },
+     {
+      "name": "redCards",
+      "displayValue": "0"
+     },
+     {
+      "name": "offsides",
+      "displayValue": "1"
+     },
+     {
+      "name": "wonCorners",
+      "displayValue": "2"
+     },
+     {
+      "name": "saves",
+      "displayValue": "2"
+     },
+     {
+      "name": "possessionPct",
+      "displayValue": "44.9"
+     },
+     {
+      "name": "totalShots",
+      "displayValue": "13"
+     },
+     {
+      "name": "shotsOnTarget",
+      "displayValue": "4"
+     },
+     {
+      "name": "shotPct",
+      "displayValue": "0.3"
+     },
+     {
+      "name": "penaltyKickGoals",
+      "displayValue": "0"
+     },
+     {
+      "name": "penaltyKickShots",
+      "displayValue": "0"
+     },
+     {
+      "name": "accuratePasses",
+      "displayValue": "342"
+     },
+     {
+      "name": "totalPasses",
+      "displayValue": "423"
+     },
+     {
+      "name": "passPct",
+      "displayValue": "0.8"
+     },
+     {
+      "name": "accurateCrosses",
+      "displayValue": "7"
+     },
+     {
+      "name": "totalCrosses",
+      "displayValue": "18"
+     },
+     {
+      "name": "crossPct",
+      "displayValue": "0.4"
+     },
+     {
+      "name": "totalLongBalls",
+      "displayValue": "44"
+     },
+     {
+      "name": "accurateLongBalls",
+      "displayValue": "15"
+     },
+     {
+      "name": "longballPct",
+      "displayValue": "0.3"
+     },
+     {
+      "name": "blockedShots",
+      "displayValue": "1"
+     },
+     {
+      "name": "effectiveTackles",
+      "displayValue": "14"
+     },
+     {
+      "name": "totalTackles",
+      "displayValue": "23"
+     },
+     {
+      "name": "tacklePct",
+      "displayValue": "0.6"
+     },
+     {
+      "name": "interceptions",
+      "displayValue": "11"
+     },
+     {
+      "name": "effectiveClearance",
+      "displayValue": "34"
+     },
+     {
+      "name": "totalClearance",
+      "displayValue": "34"
+     }
+    ]
+   }
+  ]
+ },
+ "rosters": [
+  {
+   "homeAway": "home",
+   "formation": "4-2-3-1",
+   "team": {
+    "displayName": "Manchester United"
+   },
+   "roster": [
+    {
+     "starter": true,
+     "athlete": {
+      "id": "301425"
+     },
+     "position": {
+      "abbreviation": "G"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "167127"
+     },
+     "position": {
+      "abbreviation": "CD-L"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "157073"
+     },
+     "position": {
+      "abbreviation": "CD-R"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "366781"
+     },
+     "position": {
+      "abbreviation": "LB"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "239350"
+     },
+     "position": {
+      "abbreviation": "RB"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "124091"
+     },
+     "position": {
+      "abbreviation": "AM"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "328466"
+     },
+     "position": {
+      "abbreviation": "LM"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "193297"
+     },
+     "position": {
+      "abbreviation": "RM"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "230945"
+     },
+     "position": {
+      "abbreviation": "F"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "231167"
+     },
+     "position": {
+      "abbreviation": "AM-L"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "271170"
+     },
+     "position": {
+      "abbreviation": "AM-R"
+     }
+    }
+   ]
+  },
+  {
+   "homeAway": "away",
+   "formation": "3-4-2-1",
+   "team": {
+    "displayName": "Nottingham Forest"
+   },
+   "roster": [
+    {
+     "starter": true,
+     "athlete": {
+      "id": "179497"
+     },
+     "position": {
+      "abbreviation": "G"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "343964"
+     },
+     "position": {
+      "abbreviation": "CD"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "338894"
+     },
+     "position": {
+      "abbreviation": "CD-L"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "338876"
+     },
+     "position": {
+      "abbreviation": "CD-R"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "238886"
+     },
+     "position": {
+      "abbreviation": "CM-L"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "213718"
+     },
+     "position": {
+      "abbreviation": "CM-R"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "303765"
+     },
+     "position": {
+      "abbreviation": "LM"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "146679"
+     },
+     "position": {
+      "abbreviation": "RM"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "307114"
+     },
+     "position": {
+      "abbreviation": "F"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "243396"
+     },
+     "position": {
+      "abbreviation": "CF-L"
+     }
+    },
+    {
+     "starter": true,
+     "athlete": {
+      "id": "275842"
+     },
+     "position": {
+      "abbreviation": "CF-R"
+     }
+    }
+   ]
+  }
+ ],
+ "commentary": [
+  {
+   "text": "Attempt saved. Dan Ndoye (Nottingham Forest) left footed shot from outside the box is saved in the bottom right corner by Senne Lammens (Manchester United). Assisted by Morgan Gibbs-White.",
+   "play": {
+    "type": {
+     "type": "shot-on-target"
+    },
+    "team": {
+     "displayName": "Nottingham Forest"
+    }
+   }
+  },
+  {
+   "text": "Attempt blocked. Harry Maguire (Manchester United) header from the centre of the box is blocked. Assisted by Bryan Mbeumo with a cross.",
+   "play": {
+    "type": {
+     "type": "shot-blocked"
+    },
+    "team": {
+     "displayName": "Manchester United"
+    }
+   }
+  },
+  {
+   "text": "Attempt blocked. Mason Mount (Manchester United) right footed shot from outside the box is blocked. Assisted by Bruno Fernandes with a cross.",
+   "play": {
+    "type": {
+     "type": "shot-blocked"
+    },
+    "team": {
+     "displayName": "Manchester United"
+    }
+   }
+  },
+  {
+   "text": "Attempt missed. Noussair Mazraoui (Manchester United) right footed shot from outside the box misses to the left. Assisted by Mason Mount following a corner.",
+   "play": {
+    "type": {
+     "type": "shot-off-target"
+    },
+    "team": {
+     "displayName": "Manchester United"
+    }
+   }
+  },
+  {
+   "text": "Attempt blocked. Youri Tielemans (Manchester United) right footed shot from outside the box is blocked. Assisted by Bruno Fernandes.",
+   "play": {
+    "type": {
+     "type": "shot-blocked"
+    },
+    "team": {
+     "displayName": "Manchester United"
+    }
+   }
+  },
+  {
+   "text": "Attempt missed. Harry Maguire (Manchester United) header from the centre of the box misses to the left. Assisted by Bruno Fernandes with a cross following a corner.",
+   "play": {
+    "type": {
+     "type": "shot-off-target"
+    },
+    "team": {
+     "displayName": "Manchester United"
+    }
+   }
+  },
+  {
+   "text": "Attempt saved. Marcus Rashford (Manchester United) left footed shot from the left side of the box is saved in the centre of the goal by Matz Sels (Nottingham Forest). Assisted by Bruno Fernandes with a through ball.",
+   "play": {
+    "type": {
+     "type": "shot-on-target"
+    },
+    "team": {
+     "displayName": "Manchester United"
+    }
+   }
+  },
+  {
+   "text": "Attempt missed. Noussair Mazraoui (Manchester United) right footed shot from outside the box is too high. Assisted by Mason Mount.",
+   "play": {
+    "type": {
+     "type": "shot-off-target"
+    },
+    "team": {
+     "displayName": "Manchester United"
+    }
+   }
+  },
+  {
+   "text": "Attempt missed. Liam Delap (Nottingham Forest) header from the centre of the box misses to the left. Assisted by Daniel Muñoz with a cross.",
+   "play": {
+    "type": {
+     "type": "shot-off-target"
+    },
+    "team": {
+     "displayName": "Nottingham Forest"
+    }
+   }
+  },
+  {
+   "text": "Attempt blocked. Bruno Fernandes (Manchester United) right footed shot from outside the box is blocked. Assisted by Marcus Rashford.",
+   "play": {
+    "type": {
+     "type": "shot-blocked"
+    },
+    "team": {
+     "displayName": "Manchester United"
+    }
+   }
+  },
+  {
+   "text": "Attempt blocked. Mason Mount (Manchester United) right footed shot from the centre of the box is blocked. Assisted by Bruno Fernandes with a cross.",
+   "play": {
+    "type": {
+     "type": "shot-blocked"
+    },
+    "team": {
+     "displayName": "Manchester United"
+    }
+   }
+  },
+  {
+   "text": "Goal! Manchester United 1, Nottingham Forest 0. Youri Tielemans (Manchester United) left footed shot from a difficult angle on the left to the top left corner following a corner.",
+   "play": {
+    "type": {
+     "type": "goal"
+    },
+    "team": {
+     "displayName": "Manchester United"
+    }
+   }
+  },
+  {
+   "text": "Attempt blocked. Bruno Fernandes (Manchester United) right footed shot from the left side of the box is blocked. Assisted by Bryan Mbeumo with a cross.",
+   "play": {
+    "type": {
+     "type": "shot-blocked"
+    },
+    "team": {
+     "displayName": "Manchester United"
+    }
+   }
+  },
+  {
+   "text": "Goal! Manchester United 2, Nottingham Forest 0. Marcus Rashford (Manchester United) right footed shot from outside the box to the bottom left corner. Assisted by Bruno Fernandes following a corner.",
+   "play": {
+    "type": {
+     "type": "goal"
+    },
+    "team": {
+     "displayName": "Manchester United"
+    }
+   }
+  },
+  {
+   "text": "Attempt missed. Morgan Gibbs-White (Nottingham Forest) right footed shot from the centre of the box is high and wide to the left. Assisted by Dan Ndoye with a cross following a fast break.",
+   "play": {
+    "type": {
+     "type": "shot-off-target"
+    },
+    "team": {
+     "displayName": "Nottingham Forest"
+    }
+   }
+  },
+  {
+   "text": "Attempt missed. Luca Netz (Nottingham Forest) left footed shot from the left side of the box is high and wide to the right. Assisted by Neco Williams with a cross.",
+   "play": {
+    "type": {
+     "type": "shot-off-target"
+    },
+    "team": {
+     "displayName": "Nottingham Forest"
+    }
+   }
+  },
+  {
+   "text": "Attempt saved. Liam Delap (Nottingham Forest) header from the left side of the six yard box is saved in the centre of the goal by Senne Lammens (Manchester United). Assisted by Xaver Schlager with a cross.",
+   "play": {
+    "type": {
+     "type": "shot-on-target"
+    },
+    "team": {
+     "displayName": "Nottingham Forest"
+    }
+   }
+  },
+  {
+   "text": "Attempt blocked. Morgan Gibbs-White (Nottingham Forest) right footed shot from the centre of the box is blocked.",
+   "play": {
+    "type": {
+     "type": "shot-blocked"
+    },
+    "team": {
+     "displayName": "Nottingham Forest"
+    }
+   }
+  },
+  {
+   "text": "Attempt missed. Murillo (Nottingham Forest) left footed shot from outside the box is high and wide to the left. Assisted by Xaver Schlager.",
+   "play": {
+    "type": {
+     "type": "shot-off-target"
+    },
+    "team": {
+     "displayName": "Nottingham Forest"
+    }
+   }
+  },
+  {
+   "text": "Attempt missed. Murillo (Nottingham Forest) header from a difficult angle on the left is just a bit too high. Assisted by Morgan Gibbs-White with a cross following a set piece situation.",
+   "play": {
+    "type": {
+     "type": "shot-off-target"
+    },
+    "team": {
+     "displayName": "Nottingham Forest"
+    }
+   }
+  },
+  {
+   "text": "Attempt missed. Morgan Gibbs-White (Nottingham Forest) right footed shot from the left side of the box is high and wide to the right.",
+   "play": {
+    "type": {
+     "type": "shot-off-target"
+    },
+    "team": {
+     "displayName": "Nottingham Forest"
+    }
+   }
+  },
+  {
+   "text": "Attempt missed. Morgan Gibbs-White (Nottingham Forest) right footed shot from outside the box is high and wide to the right. Assisted by James McAtee.",
+   "play": {
+    "type": {
+     "type": "shot-off-target"
+    },
+    "team": {
+     "displayName": "Nottingham Forest"
+    }
+   }
+  },
+  {
+   "text": "Attempt missed. Diogo Dalot (Manchester United) right footed shot from outside the box is close, but misses to the right. Assisted by Mason Mount.",
+   "play": {
+    "type": {
+     "type": "shot-off-target"
+    },
+    "team": {
+     "displayName": "Manchester United"
+    }
+   }
+  },
+  {
+   "text": "Attempt missed. Diogo Dalot (Manchester United) left footed shot from outside the box is close, but misses to the right. Assisted by Bruno Fernandes.",
+   "play": {
+    "type": {
+     "type": "shot-off-target"
+    },
+    "team": {
+     "displayName": "Manchester United"
+    }
+   }
+  },
+  {
+   "text": "Attempt blocked. Liam Delap (Nottingham Forest) right footed shot from the centre of the box is blocked. Assisted by Morgan Gibbs-White.",
+   "play": {
+    "type": {
+     "type": "shot-blocked"
+    },
+    "team": {
+     "displayName": "Nottingham Forest"
+    }
+   }
+  },
+  {
+   "text": "Attempt missed. Morgan Gibbs-White (Nottingham Forest) header from the centre of the box misses to the left. Assisted by James McAtee with a cross following a corner.",
+   "play": {
+    "type": {
+     "type": "shot-off-target"
+    },
+    "team": {
+     "displayName": "Nottingham Forest"
+    }
+   }
+  },
+  {
+   "text": "Attempt blocked. Bruno Fernandes (Manchester United) right footed shot from the right side of the box is blocked. Assisted by Diogo Dalot.",
+   "play": {
+    "type": {
+     "type": "shot-blocked"
+    },
+    "team": {
+     "displayName": "Manchester United"
+    }
+   }
+  },
+  {
+   "text": "Attempt missed. Mason Mount (Manchester United) right footed shot from outside the box is high and wide to the right. Assisted by Kobbie Mainoo.",
+   "play": {
+    "type": {
+     "type": "shot-off-target"
+    },
+    "team": {
+     "displayName": "Manchester United"
+    }
+   }
+  },
+  {
+   "text": "Attempt saved. Ibrahim Sangaré (Nottingham Forest) right footed shot from outside the box is saved in the bottom left corner by Senne Lammens (Manchester United).",
+   "play": {
+    "type": {
+     "type": "shot-on-target"
+    },
+    "team": {
+     "displayName": "Nottingham Forest"
+    }
+   }
+  },
+  {
+   "text": "First Half begins."
+  }
+ ]
+}

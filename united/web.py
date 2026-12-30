@@ -29,7 +29,7 @@ from united.value import BACKTEST as VALUE_BACKTEST
 HERE = Path(__file__).parent
 SOURCES = {"fpl": "Fixtures and results", "scores": "Live scores", "table": "Official table",
            "football_data": "Past results, odds and expected goals", "players": "Player stats",
-           "past_players": "Past player stats", "news": "News", "league_matches": "Big five line-ups", "rosters": "Big five squads",
+           "past_players": "Past player stats", "news": "News", "league_matches": "Big five line-ups", "styles": "Playing styles", "rosters": "Big five squads",
            "player_stats": "Big five player stats"}
 GOAL_NAMES = {"survival": "Survival", "top_half": "Top half", "top4": "Top four"}
 OUT_OF_DATE = timedelta(hours=3)

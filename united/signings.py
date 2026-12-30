@@ -68,14 +68,14 @@ class Pick:
     new_to_england: bool
 
 
-def _previous(season: str) -> str:
+def previous(season: str) -> str:
     return f"{int(season[:2]) - 1:02d}{season[:2]}"
 
 
 def find_records(matches: list[LeagueMatch], season: str) -> dict[str, Record]:
     found: dict[str, Record] = {}
     for m in matches:
-        if m.season not in (season, _previous(season)):
+        if m.season not in (season, previous(season)):
             continue
         for s in m.spells:
             r = found.setdefault(s.player, Record(s.name))
