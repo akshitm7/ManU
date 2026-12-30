@@ -33,7 +33,7 @@ Transfer fees (no reliable source), cloud hosting, user accounts, mobile app.
 |---|---|---|
 | football-data.co.uk | results, xG, bookmaker odds | works, all big five leagues |
 | Fantasy Premier League | fixtures, player match stats, injuries | works |
-| ESPN | live scores, tables, squads and basic stats in all leagues | works |
+| ESPN | live scores, tables, squads, and big five line-ups with positions and substitutions since 2022 | works (line-ups checked 2026-12-30) |
 | BBC, Guardian RSS | news | works |
 | manutd.com | official news | page loads; story extraction untested |
 | Understat | richer scouting stats | down for maintenance; optional when it returns |

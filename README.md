@@ -33,6 +33,8 @@ It refreshes while the laptop is awake and catches up after sleep. Its data and 
    opponent. It beat boosted trees and plain form; see [docs/rating-accuracy.md](docs/rating-accuracy.md).
 4. **Season:** the remaining matches are simulated 20,000 times, each with a fresh draw of the uncertain strengths.
 
+Every idea is explained in simple words in [docs/concepts.md](docs/concepts.md).
+
 ## How accurate is it?
 
 Log loss, lower is better. Details in [docs/model-accuracy.md](docs/model-accuracy.md).
