@@ -1,10 +1,10 @@
 # Concepts used in this project
 
 What each idea means in simple words, where this app uses it, and why it matters in data and machine learning.
-Updated with every stage. **Covers stages 1 and 2.**
+Updated with every stage. **Covers stages 1 to 3.**
 
 [Predicting matches](#predicting-matches) · [Simulating the season](#simulating-the-season) ·
-[Rating players](#rating-players) · [Testing honestly](#testing-honestly) · [Data and software](#data-and-software)
+[Rating players](#rating-players) · [Scouting signings](#scouting-signings) · [Testing honestly](#testing-honestly) · [Data and software](#data-and-software)
 
 ## Predicting matches
 
@@ -92,7 +92,64 @@ A range the real answer should fall in a stated share of the time.
 - **Used in** [forecast.py](../united/forecast.py): the likely range on the Players page aims for 80%, and contained 79.7% of real ratings when tested.
 - **Why it matters:** a single number hides how unsure it is. People making decisions need the range.
 
+## Scouting signings
+
+### Adjusted plus-minus
+Working out what each player adds by comparing results when he is on the pitch with results when he is off it, allowing for everyone else playing.
+- **Used in** [value.py](../united/value.py): tried on line-ups from Europe's big five leagues. It failed its test, so the app does not use it.
+- **Why it matters:** it is a way to share out credit for a team result. The same problem appears in marketing, where several adverts lead to one sale.
+
+### Sparse matrix
+A huge table that is nearly all zeros, stored by keeping only the entries that are not zero.
+- **Used in** [value.py](../united/value.py): each stretch of a match involves about 22 of the thousands of players, so nearly every column is zero.
+- **Why it matters:** text search, recommendations and network data are all like this, and would not fit in memory otherwise.
+
+### Collinearity
+When two causes nearly always appear together, the data cannot tell which one did the work.
+- **Used in** [value.py](../united/value.py): teammates who play every minute together get blurred credit. Shrinkage stops the guesses going wild.
+- **Why it matters:** it makes a model's explanations unreliable even when its predictions are good.
+
+### Prior from other data
+Starting from an informed guess instead of from the average, then letting results adjust it.
+- **Used in** [value.py](../united/value.py): goals, assists and shots gave each player's starting guess.
+- **Why it matters:** it is the heart of Bayesian thinking, and helps most when each item has little data of its own.
+
+### Conjugate gradients
+Solving a very large set of equations by repeated small improvements, without ever writing out the full table.
+- **Used in** [value.py](../united/value.py): finds thousands of player values at once in seconds.
+- **Why it matters:** many large models can only be fitted this way.
+
+### Sampling to measure uncertainty
+Drawing many plausible answers and seeing how much they differ.
+- **Used in** [value.py](../united/value.py): 64 draws show how unsure each player's value is.
+- **Why it matters:** one number hides how much is known. A spread shows whether two options are really different.
+
+### Percentile rank
+The share of a group that someone beats. The 80th percentile means better than 80% of them.
+- **Used in** [evidence.py](../united/evidence.py): compares a left-back's passing only with other left-backs' passing.
+- **Why it matters:** it puts different measures on one easy scale, and one extreme value cannot distort it.
+
+### Confounding
+When a hidden cause makes two things move together, so one looks as if it causes the other.
+- **Used in** [evidence.py](../united/evidence.py): tackles and clearances go with losing, because losing teams defend more. They are left out for that reason.
+- **Why it matters:** it is the usual reason a pattern in data gives bad advice. More data does not fix it; clearer thinking or an experiment does.
+
+### Feature engineering
+Turning raw data into measures that mean something.
+- **Used in** [lineups.py](../united/lineups.py) (`roles`): the same position label means different things in different formations, so both are used to decide a player's role.
+- **Why it matters:** on tables of data, better inputs often help more than a cleverer model.
+
 ## Testing honestly
+
+### Fair baseline
+Giving the simple method the same care as the new one before comparing them.
+- **Used in** [value.py](../united/value.py): the clubs-only rival got its own tuning. Without that, the player model looked better than it was.
+- **Why it matters:** many claimed improvements vanish against a well-tuned simple method.
+
+### Negative result
+A careful test showing that an idea does not work.
+- **Used in** [signing-accuracy.md](signing-accuracy.md): the rule was fixed before the test, player values failed it, and the page shows no points figures.
+- **Why it matters:** reporting only successes fools everyone, including yourself. Deciding the rule first removes the temptation.
 
 ### Training, validation and test data
 Learn on one part, choose settings on a second, and judge once on a third that was never touched.

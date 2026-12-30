@@ -31,6 +31,10 @@
   </table></div>
   <p class="note">Average miss in rating points; lower is better. The forecast helps, but only a little: single matches are mostly unpredictable. {{ r.inside_range|percent }} of real ratings fell inside the likely range, which aims for 80%.</p>
 </section>
+<section>
+  <h2>Player value for signings</h2>
+  <p>A model tried to work out what each player adds to a club from {{ "{:,}".format(value.matches) }} matches of 2025/26 it had not seen. {% if value.both.gain < 0 %}Its predictions were worse than looking at the clubs alone{% else %}Its predictions were no clear improvement on looking at the clubs alone{% endif %}, so it is not used. The signings page ranks players on published numbers instead, and nothing here proves that ranking picks good signings.</p>
+</section>
 <section class="prose">
   <h2>How it works</h2>
   <p>The model rates every club's attack and defence from Premier League and Championship results since 2021. A result counts half as much after {{ "%.0f"|format(backtest.chosen.half_life_days) }} days. It then plays out the remaining matches 20,000 times, varying the ratings each time because they are uncertain.</p>

@@ -3,13 +3,14 @@
 A personal, always-updating Manchester United analytics platform. It runs on your own laptop, tracks the
 Premier League season, and re-estimates where United will finish every time a result changes.
 
-**Stages 1 and 2 of 4 are built.** Next: signings, then news and your own predictions.
+**Stages 1 to 3 of 4 are built.** Next: news and your own predictions.
 
 ## What it does
 
 - **Next match:** win, draw and lose chances, and what each result would do to United's season.
 - **Season odds:** the chance of every finishing position, how the odds have moved, and a what-if picker.
 - **Players:** each player's expected rating before a match, the actual one after it with what stood out, and who is out.
+- **Signings:** where United are weakest, and up to five players from Europe's big five leagues, with evidence and doubts.
 - **Accuracy:** the model against bookmakers and against simple guessing, including when it loses.
 
 ## Run it
@@ -33,6 +34,10 @@ It refreshes while the laptop is awake and catches up after sleep. Its data and 
    opponent. It beat boosted trees and plain form; see [docs/rating-accuracy.md](docs/rating-accuracy.md).
 4. **Season:** the remaining matches are simulated 20,000 times, each with a fresh draw of the uncertain strengths.
 
+5. **Signings:** each position is compared with the middle Premier League club, then players are ranked by their average
+   percentile against others in the same position, from ESPN's line-ups and player statistics. An attempt to estimate
+   points added failed its test, so no such figure is shown; see [docs/signing-accuracy.md](docs/signing-accuracy.md).
+
 Every idea is explained in simple words in [docs/concepts.md](docs/concepts.md).
 
 ## How accurate is it?
@@ -46,6 +51,8 @@ Log loss, lower is better. Details in [docs/model-accuracy.md](docs/model-accura
 ## Limits
 
 - Injuries are shown but do not change the odds, because they did not clearly improve predictions when tested.
+- Signings know nothing of fees, wages, contracts or injuries abroad, and defenders and goalkeepers are hard to judge.
+- The first start also collects two seasons of line-ups for signings, which takes about ten minutes in the background.
 - No knowledge of transfers or managers. Head-to-head tie-breaks are not modelled.
 - Club names are mapped for 2026/27. Promoted clubs must be added in `united/domain.py` each summer; until then the
   app says the fixtures update failed.

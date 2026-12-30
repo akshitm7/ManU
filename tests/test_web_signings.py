@@ -124,3 +124,16 @@ def test_too_few_results_is_said(ready):
     data["lists"] = {"realistic": [], "everyone": []}
     ready.replace_snapshot("signings", NOW, json.loads(json.dumps(data)))
     assert "No player" in browse(ready).get("/signings").text
+
+
+def test_accuracy_page_reports_the_failed_test(ready):
+    page = browse(ready).get("/accuracy").text
+    assert "Player value" in page and "worse" in page and "not used" in page
+
+
+def test_waiting_page_refreshes_itself(empty):
+    assert 'http-equiv="refresh"' in browse(empty).get("/signings").text
+
+
+def test_finished_page_does_not_refresh_itself(ready):
+    assert 'http-equiv="refresh"' not in browse(ready).get("/signings").text

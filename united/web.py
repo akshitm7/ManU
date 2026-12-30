@@ -22,6 +22,7 @@ from united.store import Store
 from united.strength import fit
 from united.web_players import absences, add_player_pages
 from united.web_signings import add_signing_pages, weakest
+from united.value import BACKTEST as VALUE_BACKTEST
 
 HERE = Path(__file__).parent
 SOURCES = {"fpl": "Fixtures and results", "scores": "Live scores", "table": "Official table",
@@ -204,7 +205,8 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
     @app.get("/accuracy")
     def accuracy(request: Request):
         preds = live_predictions(store)
-        return show(request, "accuracy", ratings=json.loads(PLAYER_BACKTEST.read_text(encoding="utf-8")),
+        return show(request, "accuracy", value=json.loads(VALUE_BACKTEST.read_text(encoding="utf-8"))["held_out"],
+                    ratings=json.loads(PLAYER_BACKTEST.read_text(encoding="utf-8")),
                     backtest=json.loads(BACKTEST.read_text(encoding="utf-8")),
                     live=score(preds), waiting=len(store.snapshots("prediction")) - len(preds))
 

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Signings, United command centre{% endblock %}
+{% block head %}{% if not data %}<meta http-equiv="refresh" content="60">{% endif %}{% endblock %}
 {% block hero %}
 {% if not data %}
 <h1>Scouting Europe</h1>
