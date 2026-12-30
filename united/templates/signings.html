@@ -36,7 +36,7 @@
         <p>{{ p.role }}, {{ p.age }}<br>{{ p.club }}, {{ p.league }}</p>
       </div>
       <div class="marks"><p><b>{{ "%.0f"|format(p.score) }}</b> <span>out of 100</span></p>
-        <p>United's {{ plural(p.role) }}: {{ "%.0f"|format(ours[p.key].score) }}</p>
+        <p>{% if ours[p.key].score is none %}United have no regular {{ p.role|lower }}. Middle club: {{ "%.0f"|format(ours[p.key].middle) }}{% else %}United's {{ plural(p.role) }}: {{ "%.0f"|format(ours[p.key].score) }}{% endif %}</p>
         <p><small>{{ p.confidence|capitalize }} confidence</small></p>
       </div>
       <div class="why">
@@ -47,7 +47,7 @@
     </li>
   {% endfor %}</ol>
   {% else %}<p>No player meets every condition right now.</p>{% endif %}
-  <p class="note">Aged 18 to 28, with at least 900 league minutes since last season began and 450 this season. At most two for each of United's three weakest positions. Counts are per 90 minutes.</p>
+  <p class="note">Aged 18 to 28, with at least 900 league minutes since last season began and 450 this season. At most two for each of United's three weakest positions, even where United already match the middle club. Counts are per 90 minutes.</p>
 </section>
 <section class="prose">
   <h2>How far to trust this</h2>

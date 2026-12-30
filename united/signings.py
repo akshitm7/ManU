@@ -141,7 +141,8 @@ def _confidence(r: Record) -> str:
 def shortlist(weak: list[Weakness], records: dict[str, Record], scores: dict[str, float], targets: list[Target],
               top: set[str], rules: Rules, loans: Collection[str]) -> list[Pick]:
     """The best few realistic players for United's weakest roles. Biggest improvement on United's own first."""
-    ours = {w.role: w.score for w in weak[:WEAKEST] if w.gap < 0}
+    # Without a United regular to beat, a signing should at least beat the middle Premier League club.
+    ours = {w.role: w.middle if w.score is None else w.score for w in weak[:WEAKEST]}
     found = []
     for t in targets:
         r = records.get(t.player)

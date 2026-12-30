@@ -137,3 +137,12 @@ def test_waiting_page_refreshes_itself(empty):
 
 def test_finished_page_does_not_refresh_itself(ready):
     assert 'http-equiv="refresh"' not in browse(ready).get("/signings").text
+
+
+def test_position_without_a_regular_is_explained(ready):
+    data = {k: v for k, v in ready.snapshots("signings")[-1].items() if k not in ("id", "made_at")}
+    role = next(r for r in data["roles"] if r["role"] == "LB")
+    role.update(score=None, gap=0.0)
+    ready.replace_snapshot("signings", NOW, data)
+    page = browse(ready).get("/signings").text
+    assert "United have no regular left-back" in page and page.count('class="pick"') == 2

@@ -127,3 +127,20 @@ def test_confidence_is_never_high(world, scores):
     settled = {p: replace(r, minutes=2000.0, roles=Counter(r.roles)) for p, r in world[2].items()}
     assert {(p.role, p.confidence) for p in picks(world, poor, records=settled)} == {("LB", "low"), ("W", "medium")}
     assert {p.confidence for p in picks(world, poor, records={k: replace(r, minutes=1000.0) for k, r in settled.items()})} == {"low"}
+
+
+def test_three_weakest_roles_count_even_when_none_is_behind(world, scores):
+    """United at 60 everywhere but 55 at centre-back, with the rest of Europe's centre-backs split either side."""
+    ours = {p for p, _ in world[0].squad[CLUB]}
+    marks = {p: (55.0 if role_of(world, p) == "CB" else 60.0) if p in ours else 90.0 if p.startswith("esp") and role_of(world, p) == "CB" else 50.0
+             for p in scores}
+    found = picks(world, marks)
+    assert [p.role for p in found] == ["CB", "CB"]
+
+
+def test_role_without_a_regular_is_filled_with_someone_above_the_middle_club(world, scores):
+    ours = {p for p, r in world[0].squad[CLUB] if r == "ST"}
+    marks = {p: 80.0 if p.startswith("esp") and role_of(world, p) == "ST" else 60.0 if role_of(world, p) != "ST" and p in {q for q, _ in world[0].squad[CLUB]} else 50.0
+             for p in scores if p not in ours}
+    found = picks(world, marks)
+    assert [p.role for p in found] == ["ST", "ST"] and all(p.score == 80 for p in found)
