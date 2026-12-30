@@ -19,6 +19,12 @@
   </figure>
 </section>
 {% else %}<section><h2>This season</h2><p>No matches rated yet. A rating needs at least 20 minutes on the pitch.</p></section>{% endif %}
+{% if stories %}
+<section>
+  <h2>In the news</h2>
+  <ul class="news">{% for s in stories %}<li><a href="{{ s.link }}" rel="noreferrer" target="_blank">{{ s.title }}</a> <small>{{ s.source }}, {{ s.at|ago }}</small></li>{% endfor %}</ul>
+</section>
+{% endif %}
 {% if matches %}
 <section>
   <h2>Match by match</h2>

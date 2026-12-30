@@ -4,11 +4,13 @@ import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
+from united.calls import Call
 from united.domain import Fixture, Match
 from united.lineups import LeagueMatch, Spell, Target
+from united.news import KEEP, Story
 from united.players import PlayerMatch, SquadPlayer
 
 _SCHEMA = """
@@ -32,6 +34,10 @@ CREATE TABLE IF NOT EXISTS squad (
 CREATE TABLE IF NOT EXISTS league_matches (
     id TEXT PRIMARY KEY, league TEXT, season TEXT, kickoff TEXT, home TEXT, away TEXT, spells TEXT, goals TEXT);
 CREATE TABLE IF NOT EXISTS targets (player TEXT PRIMARY KEY, name TEXT, age INT, club TEXT, league TEXT);
+CREATE TABLE IF NOT EXISTS stories (link TEXT PRIMARY KEY, title TEXT, source TEXT, official INT, at TEXT);
+CREATE TABLE IF NOT EXISTS calls (
+    season TEXT, fixture INT, home INT, away INT, model_home INT, model_away INT, lineup TEXT, saved_at TEXT,
+    PRIMARY KEY (season, fixture));
 CREATE TABLE IF NOT EXISTS jobs (name TEXT PRIMARY KEY, last_attempt TEXT, last_success TEXT, error TEXT);
 """
 
@@ -168,6 +174,29 @@ class Store:
     def targets(self) -> list[Target]:
         with self._db() as db:
             return [Target(*r) for r in db.execute("SELECT * FROM targets ORDER BY player")]
+
+    def save_stories(self, stories: list[Story], now: datetime) -> None:
+        """A story without a date, or dated in the future, counts from when it was first seen."""
+        rows = [(s.link, s.title, s.source, s.official, _iso(min(s.at or now, now).astimezone(timezone.utc))) for s in stories]
+        with self._db() as db:
+            db.executemany("INSERT INTO stories VALUES (?,?,?,?,?) ON CONFLICT (link) DO UPDATE SET title = excluded.title", rows)
+            db.execute("DELETE FROM stories WHERE at < ?", (_iso((now - KEEP).astimezone(timezone.utc)),))
+
+    def stories(self, since: datetime) -> list[Story]:
+        """Newest first."""
+        with self._db() as db:
+            rows = db.execute("SELECT * FROM stories WHERE at >= ? ORDER BY at DESC, link", (_iso(since.astimezone(timezone.utc)),)).fetchall()
+        return [Story(*r[:3], bool(r[3]), _time(r[4])) for r in rows]
+
+    def save_call(self, c: Call) -> None:
+        with self._db() as db:
+            db.execute("INSERT OR REPLACE INTO calls VALUES (?,?,?,?,?,?,?,?)",
+                       (c.season, c.fixture, *c.goals, *c.model, json.dumps(c.lineup) if c.lineup else None, _iso(c.saved_at)))
+
+    def calls(self, season: str) -> list[Call]:
+        with self._db() as db:
+            rows = db.execute("SELECT * FROM calls WHERE season = ?", (season,)).fetchall()
+        return [Call(r[0], r[1], r[2:4], r[4:6], json.loads(r[6]) if r[6] else None, _time(r[7])) for r in rows]
 
     def add_snapshot(self, kind: str, made_at: datetime, payload: dict) -> None:
         with self._db() as db:

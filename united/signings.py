@@ -1,5 +1,4 @@
 """Where United are weakest, and who would help most."""
-import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Collection
 from dataclasses import asdict, dataclass, field
@@ -7,6 +6,7 @@ from dataclasses import asdict, dataclass, field
 import numpy as np
 
 from united.lineups import LEAGUES, ROLES, LeagueMatch, Target
+from united.names import plain
 from united.players import SquadPlayer
 
 CLUB = "Manchester United"
@@ -121,16 +121,11 @@ def top_clubs(matches: list[LeagueMatch], season: str) -> set[str]:
     return {c for clubs in points.values() for c, _ in clubs.most_common(4)}
 
 
-def _plain(name: str) -> str:
-    text = unicodedata.normalize("NFKD", name.replace("ø", "o").replace("Ø", "O"))
-    return "".join(c for c in text if not unicodedata.combining(c)).lower()
-
-
 def on_loan(squad: list[SquadPlayer], targets: list[Target]) -> set[str]:
     """United players away on loan, found by name and by the club their news mentions."""
-    away = [(_plain(p.name).split(".")[-1], _plain(p.news)) for p in squad if p.status == "u" and "loan" in p.news.lower()]
+    away = [(plain(p.name).split(".")[-1], plain(p.news)) for p in squad if p.status == "u" and "loan" in p.news.lower()]
     return {t.player for t in targets for name, news in away
-            if _plain(t.name).endswith(name) and any(w in news for w in _plain(t.club).split() if len(w) >= 4)}
+            if plain(t.name).endswith(name) and any(w in news for w in plain(t.club).split() if len(w) >= 4)}
 
 
 def _confidence(r: Record) -> str:

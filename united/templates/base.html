@@ -12,7 +12,7 @@
 <body data-snapshot="{{ '' if snapshot is none else snapshot }}" data-page="{{ page }}">
 <header class="shirt">
   <nav class="wrap" aria-label="Main">
-    {% for path, key, label in [("/", "home", "Next match"), ("/odds", "odds", "Season odds"), ("/players", "players", "Players"), ("/signings", "signings", "Signings"), ("/accuracy", "accuracy", "Accuracy")] %}
+    {% for path, key, label in [("/", "home", "Next match"), ("/odds", "odds", "Season odds"), ("/players", "players", "Players"), ("/signings", "signings", "Signings"), ("/calls", "calls", "My calls"), ("/news", "news", "News"), ("/accuracy", "accuracy", "Accuracy")] %}
     <a href="{{ path }}"{% if page == key %} aria-current="page"{% elif page == "player" and key == "players" %} aria-current="true"{% endif %}>{{ label }}</a>
     {% endfor %}
     <span class="updated">Updated {{ updated }}</span>
@@ -26,7 +26,7 @@
   <div class="wrap">
     <h2>Where the numbers come from</h2>
     <dl>{% for s in sources %}<div><dt>{{ s.name }}</dt><dd>{{ s.ago }}</dd></div>{% endfor %}</dl>
-    <p>Data from Fantasy Premier League, ESPN and football-data.co.uk. An unofficial fan project, not connected to Manchester United. The odds are estimates from a personal model, not betting advice.</p>
+    <p>Data from Fantasy Premier League, ESPN and football-data.co.uk. Headlines from manutd.com, BBC Sport, The Guardian, Sky Sports and ESPN. An unofficial fan project, not connected to Manchester United. The odds are estimates from a personal model, not betting advice.</p>
   </div>
 </footer>
 </body>

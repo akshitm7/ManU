@@ -43,6 +43,13 @@
     <p class="note">This does not change the odds. <a href="/players">See the news and expected ratings</a>.</p>
   </section>
   {% endif %}
+  {% if stories %}
+  <section>
+    <h2>From the club</h2>
+    <ul class="news">{% for s in stories %}<li><a href="{{ s.link }}" rel="noreferrer" target="_blank">{{ s.title }}</a> <small>{{ s.at|ago }}</small></li>{% endfor %}</ul>
+    <p class="note"><a href="/news">All the news</a></p>
+  </section>
+  {% endif %}
   {% if weak %}
   <section>
     <h2>Where to strengthen</h2>

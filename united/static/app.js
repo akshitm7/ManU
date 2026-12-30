@@ -13,7 +13,7 @@ function reloadWhenQuiet() {
   if (reloading) return;
   reloading = true;
   const timer = setInterval(() => {
-    if (Object.keys(picks()).length) { clearInterval(timer); reloading = false; return; }
+    if (Object.keys(picks()).length || body.dataset.unsaved) { clearInterval(timer); reloading = false; return; }
     if (Date.now() - lastUsed >= QUIET) { clearInterval(timer); location.reload(); }
   }, 1000);
 }

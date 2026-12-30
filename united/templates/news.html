@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}News, United command centre{% endblock %}
+{% block hero %}<h1>News</h1><p class="when">The club's own stories first, then the press. Headlines link to the original.</p>{% endblock %}
+{% macro story(s, source=true) %}<li><a href="{{ s.link }}" rel="noreferrer" target="_blank">{{ s.title }}</a> <small>{% if source %}{{ s.source }}, {% endif %}{{ s.at|ago }}</small></li>{% endmacro %}
+{% block main %}
+{% for name in failed %}<p class="note">{{ name }} could not be reached at the last check.</p>{% endfor %}
+{% if not official and not days %}<section><p>No stories yet. The app looks every 15 minutes.</p></section>{% endif %}
+<div class="columns">
+{% if official %}<section><h2>From the club</h2><ul class="news">{% for s in official %}{{ story(s, false) }}{% endfor %}</ul></section>{% endif %}
+{% if days %}<section><h2>From the press</h2>
+{% for name, stories in days %}<h3>{{ name }}</h3><ul class="news">{% for s in stories %}{{ story(s) }}{% endfor %}</ul>{% endfor %}
+<p class="note">Press stories can include rumours. Injuries on the Players page come from Fantasy Premier League, not from these headlines.</p></section>{% endif %}
+</div>
+{% endblock %}

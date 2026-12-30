@@ -67,6 +67,7 @@ main a { color: inherit; text-decoration-color: var(--red); text-underline-offse
 .range b { position: absolute; top: 0; width: 4px; height: 1rem; margin-left: -2px; background: var(--red); }
 details { margin-top: 1rem; } summary { cursor: pointer; padding: .5rem 0; }
 .news { list-style: none; margin: 0; padding: 0; } .news li { padding: .6rem 0; border-top: 1px solid var(--line); }
+.news small { display: block; } .news + h3 { margin-top: 1.5rem; }
 .review { min-width: 44rem; } .review td:nth-child(2), .review td:nth-child(3), .review td:nth-child(4) { width: 6.5rem; } .review td:last-child { width: 40%; }
 .facts { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin: 0 0 1.5rem; } .facts dt { color: var(--soft); font-size: .875rem; } .facts dd { margin: 0; font-family: var(--display); font-size: 1.75rem; } .facts small { font-family: var(--text); }
 .ratings { max-width: 44rem; } .key i { display: inline-block; vertical-align: middle; margin-inline: .25rem; } .key .dash { margin-left: 1rem; width: 1.25rem; border-top: 2px dashed #000; } .key .dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--red); }
@@ -99,6 +100,9 @@ label span:hover { background: var(--line); }
 label input { position: absolute; opacity: 0; } label input:checked + span { background: var(--red); color: #fff; }
 button { font: inherit; background: #fff; color: #000; border: 2px solid #000; padding: .45rem 1rem; cursor: pointer; }
 button:hover { background: #000; color: #fff; }
+.call { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin: 1rem 0; } .call label { display: flex; align-items: center; gap: .6rem; font-size: 1.25rem; }
+.call label input { position: static; opacity: 1; width: 4.5rem; font: 700 2rem/1 var(--display); text-align: center; padding: .4rem; border: 2px solid #000; }
+.calls { min-width: 40rem; }
 .scroll { overflow-x: auto; position: relative; }
 .grid20 { min-width: 60rem; font-size: .875rem; } .grid20 td, .grid20 th { padding: .35rem .25rem; } .grid20 thead th:not(:first-child), .grid20 td { text-align: center; }
 .grid20 tbody th { position: sticky; left: 0; background: #fff; white-space: nowrap; padding-right: 1rem; } .grid20 .us th { background: var(--red); color: #fff; padding-left: .5rem; } .grid20 td.deep { color: #fff; }

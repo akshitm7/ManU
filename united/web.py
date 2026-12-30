@@ -19,7 +19,9 @@ from united.forecast import BACKTEST as PLAYER_BACKTEST
 from united.jobs import MODEL, SIMS, chances, current_season, history, next_fixture
 from united.season import simulate, table
 from united.store import Store
-from united.strength import fit
+from united.strength import Strengths, fit
+from united.web_calls import add_call_pages
+from united.web_news import add_news_pages, official
 from united.web_players import absences, add_player_pages
 from united.web_signings import add_signing_pages, weakest
 from united.value import BACKTEST as VALUE_BACKTEST
@@ -27,7 +29,7 @@ from united.value import BACKTEST as VALUE_BACKTEST
 HERE = Path(__file__).parent
 SOURCES = {"fpl": "Fixtures and results", "scores": "Live scores", "table": "Official table",
            "football_data": "Past results, odds and expected goals", "players": "Player stats",
-           "past_players": "Past player stats", "league_matches": "Big five line-ups", "rosters": "Big five squads",
+           "past_players": "Past player stats", "news": "News", "league_matches": "Big five line-ups", "rosters": "Big five squads",
            "player_stats": "Big five player stats"}
 GOAL_NAMES = {"survival": "Survival", "top_half": "Top half", "top4": "Top four"}
 OUT_OF_DATE = timedelta(hours=3)
@@ -132,8 +134,9 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     pages = Jinja2Templates(HERE / "templates")
     pages.env.filters["percent"] = percent
+    pages.env.filters["ago"] = lambda t: ago(t, clock())
     fitted: dict = {}
-    lock = Lock()
+    lock, fitting = Lock(), Lock()
 
     def odds_snapshots() -> list[dict]:
         season = current_season(store, clock())
@@ -143,6 +146,15 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
     def newest() -> int | None:
         """The version of the odds. A page showing an older one reloads itself."""
         return max((s["id"] for s in odds_snapshots() if not s["reconstructed"]), default=None)
+
+    def strengths() -> Strengths:
+        """The model behind the odds now shown, fitted once per version."""
+        if newest() is None:
+            raise HTTPException(409, "The odds are not ready yet.")
+        with fitting:
+            if fitted.get("id") != newest() or "strengths" not in fitted:
+                fitted.update(id=newest(), strengths=fit(history(store, current_season(store, clock())), clock(), MODEL))
+            return fitted["strengths"]
 
     def show(request: Request, name: str, **values):
         now = clock()
@@ -176,7 +188,7 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
         place = next(i for i, r in enumerate(rows, 1) if r.team == TEAM)
         return show(request, "home", match=match, live=_live(store, now), ladder=ladder, latest=latest, team=TEAM,
                     place=place, points=rows[place - 1].points, over=not any(not x.finished for x in fixtures),
-                    goals=GOAL_NAMES, out=absences(store), weak=weakest(store), recent=_recent(store, season, fixtures))
+                    goals=GOAL_NAMES, out=absences(store), weak=weakest(store), stories=official(store, now, 2), recent=_recent(store, season, fixtures))
 
     @app.get("/odds")
     def season_odds(request: Request):
@@ -224,13 +236,13 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
         if version is None:
             raise HTTPException(409, "The odds are not ready yet.")
         with lock:
-            if fitted.get("id") != version:
-                fitted.update(id=version, strengths=fit(history(store, season), clock(), MODEL))
-            sim = simulate(fitted["strengths"], fixtures, store.deductions(season), SIMS, fixed=picks)
+            sim = simulate(strengths(), fixtures, store.deductions(season), SIMS, fixed=picks)
         result = chances(sim)
         return {"chances": result, "text": {k: percent(v) for k, v in result.items()},
                 "points": float(sim.points[:, sim.teams.index(TEAM)].mean())}
 
     add_player_pages(app, store, clock, show)
     add_signing_pages(app, store, clock, show)
+    add_news_pages(app, store, clock, show)
+    add_call_pages(app, store, clock, show, strengths, when)
     return app

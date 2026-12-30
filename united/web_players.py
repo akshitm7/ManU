@@ -13,6 +13,7 @@ from united.jobs import current_season, next_fixture
 from united.players import PlayerMatch, SquadPlayer
 from united.ratings import Scale, rate
 from united.store import Store
+from united.web_news import stories_about
 
 POSITIONS = {"GK": "Goalkeeper", "DEF": "Defender", "MID": "Midfielder", "FWD": "Forward"}
 
@@ -117,7 +118,8 @@ def add_player_pages(app: FastAPI, store: Store, clock: Callable[[], datetime], 
         line = " ".join("{x},{y}".format(**spot(i, m["expected"].rating)) for i, m in enumerate(rated) if m["expected"])
         latest = person or next(reversed(rows.values()))
         return show(request, "player", who=latest.name, position=POSITIONS[latest.position], person=person,
-                    since=_day(person.news_at) if person else "", matches=matches[::-1], rated=rated, dots=dots, line=line,
+                    since=_day(person.news_at) if person else "", matches=matches[::-1], rated=rated,
+                    stories=stories_about(store, clock(), code) if person else [], dots=dots, line=line,
                     average=sum(m["actual"] for m in rated) / len(rated) if rated else None,
                     best=max(rated, key=lambda m: m["actual"], default=None),
                     worst=min(rated, key=lambda m: m["actual"], default=None))

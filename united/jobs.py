@@ -18,6 +18,7 @@ from united.lineups import (
     LEAGUES, PLAYER_STATS, ROSTER, SCOREBOARD, SUMMARY, TEAM_STATS, TEAMS, LeagueMatch, parse_player_stats, parse_roster, parse_scoreboard,
     parse_summary, parse_teams,
 )
+from united.news import CLUB_SITE, ESPN_NEWS, FEEDS, parse_club, parse_espn, parse_rss
 from united.players import (
     FIRST_PLAYER_SEASON, GAMEWEEK, HISTORY, PAST, PAST_IDS, PAST_MATCHES, parse_gameweek,
     parse_gameweek_fixtures, parse_gameweeks, parse_past_players, parse_player_history, parse_squad,
@@ -43,6 +44,7 @@ EVERY = {
     "scores": timedelta(minutes=15),
     "players": timedelta(minutes=60),
     "past_players": timedelta(hours=24),
+    "news": timedelta(minutes=15),
     "league_matches": timedelta(hours=6),
     "rosters": timedelta(days=7),
     "player_stats": timedelta(days=7),
@@ -179,6 +181,27 @@ def _past_players(store: Store, client: httpx.Client, now: datetime) -> None:
     with ThreadPoolExecutor(4) as pool:
         for future in [pool.submit(get, y) for y in _missing_seasons(store, now)]:
             future.result()
+
+
+def _news(store: Store, client: httpx.Client, now: datetime) -> None:
+    sources = {"Manchester United": (CLUB_SITE, lambda raw: parse_club(raw, now)), "ESPN": (ESPN_NEWS, parse_espn),
+               **{name: (url, lambda raw, name=name: parse_rss(raw, name)) for name, url in FEEDS.items()}}
+
+    def get(name: str):
+        url, parse = sources[name]
+        try:
+            return parse(fetch(client, url))
+        except (httpx.HTTPError, BadPayload) as e:
+            log.warning("no news from %s: %r", name, e)
+            return e
+
+    with ThreadPoolExecutor(len(sources)) as pool:
+        found = dict(zip(sources, pool.map(get, sources)))
+    failed = {name: e for name, e in found.items() if isinstance(e, Exception)}
+    store.replace_snapshot("news_failed", now, {"sources": sorted(failed)})
+    if len(failed) == len(found):
+        raise next(iter(failed.values()))
+    store.save_stories([s for name, stories in found.items() if name not in failed for s in stories], now)
 
 
 def _collection(store: Store) -> dict:
@@ -375,7 +398,7 @@ def _awaiting_players(store: Store, season: str, now: datetime) -> bool:
 
 
 _JOBS = {"fpl": _fpl, "football_data": _football_data, "table": _table, "scores": _scores, "players": _players,
-         "past_players": _past_players, "league_matches": _league_matches, "rosters": _rosters,
+         "past_players": _past_players, "news": _news, "league_matches": _league_matches, "rosters": _rosters,
          "player_stats": _player_stats}
 
 

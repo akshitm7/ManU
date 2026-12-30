@@ -38,6 +38,19 @@ def summary(match_id):
     return data
 
 
+def club_page(stories):
+    """The shape of manutd.com's listing: a card with a link, a date and a heading."""
+    cards = "".join(
+        f'<article data-testid="article-card"><a data-testid="article-card__floating-link" href="{link}"><span>{title}</span></a>'
+        f'<div data-testid="publish-date"><span>{ago}</span></div><h5 data-testid="heading">{title}</h5></article>' for link, title, ago in stories)
+    return f"<html><body>{cards}</body></html>".encode()
+
+
+def rss(stories):
+    items = "".join(f"<item><title><![CDATA[{t}]]></title><link>{link}</link><pubDate>{at}</pubDate></item>" for t, link, at in stories)
+    return f'<?xml version="1.0"?><rss version="2.0"><channel><title>Feed</title>{items}</channel></rss>'.encode()
+
+
 class World:
     """A fake internet with a coherent season: 170 played, 210 to come, from 30 December."""
 
@@ -124,6 +137,14 @@ class World:
                 if isinstance(response, Exception):
                     raise response
                 return response
+        if "manutd.com" in url:
+            return httpx.Response(200, content=club_page([("/en/news/one", "Club story", "2 hours ago")]))
+        for part, name in (("bbci", "BBC Sport"), ("guardian", "The Guardian"), ("skysports", "Sky Sports")):
+            if part in url:
+                return httpx.Response(200, content=rss([(f"{name} story", f"https://{part}.example/1", "Mon, 28 Dec 2026 09:00:00 GMT")]))
+        if "news?team" in url:
+            return httpx.Response(200, json={"articles": [
+                {"headline": "ESPN story", "published": "2026-12-28T08:00:00Z", "links": {"web": {"href": "https://espn.example/1"}}}]})
         if "football-data" in url:
             return httpx.Response(200, content=self.csv(url))
         if "vaastav" in url:

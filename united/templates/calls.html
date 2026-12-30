@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}My calls, United command centre{% endblock %}
+{% block head %}<script src="/static/calls.js" defer></script>{% endblock %}
+{% block hero %}
+{% if played %}<h1>{% if you > model %}You lead {{ you }}–{{ model }}{% elif you < model %}The model leads {{ model }}–{{ you }}{% else %}Level at {{ you }}–{{ model }}{% endif %}</h1>
+<p class="when">After {{ played }} match{{ "es" if played != 1 }}. An exact score earns 3 points, the right result 1.</p>
+{% else %}<h1>You against the model</h1><p class="when">Predict United's scores. An exact score earns 3 points, the right result 1.</p>{% endif %}
+{% endblock %}
+{% macro score(g) %}{{ g[0] }}–{{ g[1] }}{% endmacro %}
+{% block main %}
+<section>
+{% if f %}
+  <h2>{{ "Change your call" if mine else "Make your call" }}</h2>
+  <p>{{ when }}. Calls close at kick-off.</p>
+  <form id="call" data-fixture="{{ f.id }}" class="call">
+    <label>{{ f.home }} <input type="number" name="home" min="0" max="10" required value="{{ mine.goals[0] if mine }}"></label>
+    <label><input type="number" name="away" min="0" max="10" required value="{{ mine.goals[1] if mine }}"> {{ f.away }}</label>
+    <button>{{ "Change call" if mine else "Save call" }}</button>
+  </form>
+  <p id="call-status" role="status">{% if mine %}Your call: {{ score(mine.goals) }}. The model says {{ score(mine.model) }}.{% endif %}</p>
+  {% if not mine %}<p class="note">You see the model's call once yours is saved.</p>{% endif %}
+{% else %}<h2>Season finished</h2><p>There are no matches left to call.</p>{% endif %}
+</section>
+<section>
+  <h2>Every call</h2>
+  {% if rows %}
+  <div class="scroll"><table class="worth calls">
+    <thead><tr><th scope="col">Match</th><th scope="col">You</th><th scope="col">Model</th><th scope="col">Score</th><th scope="col">Your points</th><th scope="col">Model's points</th></tr></thead>
+    <tbody>{% for r in rows %}<tr><th scope="row">{{ r.fixture.home }} v {{ r.fixture.away }}</th><td>{{ score(r.call.goals) }}</td><td>{{ score(r.call.model) }}</td>
+      {% if r.score %}<td>{{ score(r.score) }}</td><td>{{ r.you }}</td><td>{{ r.model }}</td>{% else %}<td colspan="3"><small>Not played yet</small></td>{% endif %}</tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="note">Home side's goals first. The model picks the score that should earn it the most points on average, using what was known when you saved.</p>
+  {% else %}<p>No calls yet.</p>{% endif %}
+</section>
+{% endblock %}
