@@ -131,7 +131,7 @@ The share of a group that someone beats. The 80th percentile means better than 8
 
 ### Confounding
 When a hidden cause makes two things move together, so one looks as if it causes the other.
-- **Used in** [evidence.py](../united/evidence.py): tackles and clearances go with losing, because losing teams defend more. They are left out for that reason.
+- **Used in** [evidence.py](../united/evidence.py): clearances go with losing, because losing teams defend more, and better teams do not make more tackles. They are left out for that reason.
 - **Why it matters:** it is the usual reason a pattern in data gives bad advice. More data does not fix it; clearer thinking or an experiment does.
 
 ### Feature engineering

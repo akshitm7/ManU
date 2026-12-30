@@ -1,7 +1,8 @@
 """How a player's published numbers compare with others in his role.
 
 Only numbers that go with better teams are used. Across the 96 big five clubs, tackles, interceptions and
-clearances went with a worse goal difference: they show a busy defence, not a good one.
+clearances went with a worse goal difference or had no link to it: they show a busy defence, not a good one.
+See docs/signing-accuracy.md.
 """
 from bisect import bisect_left, bisect_right
 from collections.abc import Callable

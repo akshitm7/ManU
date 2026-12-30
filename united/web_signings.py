@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from united.jobs import collected
 from united.store import Store
 
-_WIDEST = 45  # percent of the chart's width for the biggest gap, leaving room for its label
+_WIDEST = 38  # percent of the chart's width for the biggest gap, leaving room for its label
 
 
 def weakest(store: Store) -> dict | None:

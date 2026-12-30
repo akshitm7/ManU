@@ -24,11 +24,11 @@
       <td>{% if r.score is none %}<small>No regular this season</small>{% else %}<div class="gap {{ 'behind' if r.gap < 0 else 'ahead' }}" title="United {{ '%.0f'|format(r.score) }}, middle club {{ '%.0f'|format(r.middle) }}"><i style="width:{{ r.width }}%"></i><span style="{{ 'right' if r.gap < 0 else 'left' }}:calc(50% + {{ r.width }}% + .4rem)">{{ "%+.0f"|format(r.gap)|replace("-", "−") }}</span></div>{% endif %}</td></tr>
     {% endfor %}</tbody>
   </table>
-  <p class="note">Each player is scored from 0 to 100 against {{ "{:,}".format(data.compared) }} regulars in Europe's big five leagues who play in the same position. 50 is the middle.</p>
+  <p class="note">Each player is scored from 0 to 100 against others in the same position, from {{ "{:,}".format(data.compared) }} regulars in Europe's big five leagues. 50 is the middle.</p>
 </section>
 <section>
   <h2>{% if picks|length > 1 %}{{ picks|length }} players to look at{% else %}Players to look at{% endif %}</h2>
-  <p class="switch">{% if top %}Showing every club. <a href="/signings">Leave out clubs in their league's top four</a>{% else %}Leaving out clubs in their league's top four, who rarely sell to a team lower down. <a href="/signings?top=1">Include them</a>{% endif %}</p>
+  <p class="switch">{% if top %}Showing every club. <a href="/signings">Leave out clubs in their league's top four</a>{% else %}Leaving out clubs in their league's top four, to keep the list realistic. <a href="/signings?top=1">Include them</a>{% endif %}</p>
   {% if picks %}
   <ol class="picks">{% for p in picks %}
     <li class="pick">
@@ -47,12 +47,12 @@
     </li>
   {% endfor %}</ol>
   {% else %}<p>No player meets every condition right now.</p>{% endif %}
-  <p class="note">Aged 18 to 28, with at least 900 league minutes since last season began and 450 this season. At most two for each of United's three weakest positions, even where United already match the middle club. Counts are per 90 minutes.</p>
+  <p class="note">The biggest improvement on what United have comes first. Aged 18 to 28, with at least 900 league minutes since last season began and 450 this season. At most two for each of United's three weakest positions, even where United already match the middle club. Counts are per 90 minutes.</p>
 </section>
 <section class="prose">
   <h2>How far to trust this</h2>
   <p>Treat it as a list of names to watch, not a verdict. These numbers describe what players have done. A separate model tried to work out how many points each player adds, but it did not predict results on a season it had not seen, so no points are shown.</p>
-  <p>Goalkeepers and defenders are the hardest to judge. Tackles, interceptions and clearances are left out because they go with losing teams: they show a busy defence, not a good one. Players at strong clubs also find it easier to post good numbers.</p>
+  <p>Goalkeepers and defenders are the hardest to judge. Tackles, interceptions and clearances are left out because better teams do not make more of them: they show a busy defence, not a good one. Players at strong clubs also find it easier to post good numbers.</p>
   <p>It does not know transfer fees, wages, contracts, whether a player would come, or injuries outside the Premier League.</p>
 </section>
 {% endif %}
