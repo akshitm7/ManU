@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from united.domain import Fixture, Match
+from united.lineups import LeagueMatch, Spell, Target
 from united.players import PlayerMatch, SquadPlayer
 
 _SCHEMA = """
@@ -28,6 +29,9 @@ CREATE TABLE IF NOT EXISTS player_matches (
 CREATE TABLE IF NOT EXISTS squad (
     code INT PRIMARY KEY, fpl_id INT, name TEXT, position TEXT, team TEXT, status TEXT, chance REAL, news TEXT,
     news_at TEXT);
+CREATE TABLE IF NOT EXISTS league_matches (
+    id TEXT PRIMARY KEY, league TEXT, season TEXT, kickoff TEXT, home TEXT, away TEXT, spells TEXT, goals TEXT);
+CREATE TABLE IF NOT EXISTS targets (player TEXT PRIMARY KEY, name TEXT, age INT, club TEXT, league TEXT);
 CREATE TABLE IF NOT EXISTS jobs (name TEXT PRIMARY KEY, last_attempt TEXT, last_success TEXT, error TEXT);
 """
 
@@ -138,6 +142,32 @@ class Store:
         with self._db() as db:
             rows = db.execute("SELECT * FROM squad WHERE ?1 IS NULL OR team = ?1 ORDER BY code", (team,)).fetchall()
         return [SquadPlayer(*r[:8], _time(r[8])) for r in rows]
+
+    def save_league_matches(self, matches: list[LeagueMatch]) -> None:
+        rows = [(m.id, m.league, m.season, _iso(m.kickoff), m.home, m.away,
+                 json.dumps([list(vars(s).values()) for s in m.spells]), json.dumps(m.goals)) for m in matches]
+        with self._db() as db:
+            db.executemany("INSERT OR REPLACE INTO league_matches VALUES (?,?,?,?,?,?,?,?)", rows)
+
+    def league_matches(self) -> list[LeagueMatch]:
+        """Big five matches with line-ups, oldest first."""
+        with self._db() as db:
+            rows = db.execute("SELECT * FROM league_matches ORDER BY kickoff, id").fetchall()
+        return [LeagueMatch(*r[:3], _time(r[3]), *r[4:6], tuple(Spell(*s) for s in json.loads(r[6])),
+                            tuple((t, side) for t, side in json.loads(r[7]))) for r in rows]
+
+    def held_match_ids(self) -> set[str]:
+        with self._db() as db:
+            return {r[0] for r in db.execute("SELECT id FROM league_matches")}
+
+    def save_targets(self, targets: list[Target]) -> None:
+        with self._db() as db:
+            db.execute("DELETE FROM targets")
+            db.executemany("INSERT OR REPLACE INTO targets VALUES (?,?,?,?,?)", [tuple(vars(t).values()) for t in targets])
+
+    def targets(self) -> list[Target]:
+        with self._db() as db:
+            return [Target(*r) for r in db.execute("SELECT * FROM targets ORDER BY player")]
 
     def add_snapshot(self, kind: str, made_at: datetime, payload: dict) -> None:
         with self._db() as db:

@@ -12,6 +12,9 @@ import httpx
 from united.config import FIRST_SEASON, TEAM, season_code
 from united.domain import CLUBS, Fixture, Match
 from united.lineup import update_forecasts
+from united.lineups import (
+    FIRST_YEAR, LEAGUES, ROSTER, SCOREBOARD, SUMMARY, TEAMS, parse_roster, parse_scoreboard, parse_summary, parse_teams,
+)
 from united.players import (
     FIRST_PLAYER_SEASON, GAMEWEEK, HISTORY, PAST, PAST_IDS, PAST_MATCHES, parse_gameweek,
     parse_gameweek_fixtures, parse_gameweeks, parse_past_players, parse_player_history, parse_squad,
@@ -36,8 +39,14 @@ EVERY = {
     "scores": timedelta(minutes=15),
     "players": timedelta(minutes=60),
     "past_players": timedelta(hours=24),
+    "league_matches": timedelta(hours=6),
+    "rosters": timedelta(days=7),
 }
-URGENT = {"scores": timedelta(seconds=60), "players": timedelta(minutes=5)}
+URGENT = {"scores": timedelta(seconds=60), "players": timedelta(minutes=5), "league_matches": timedelta(seconds=15)}
+QUIET = ("league_matches", "rosters")  # large downloads, never run while a match is live
+AT_ONCE = 6  # requests to ESPN
+TRIES = 3  # for a match without usable line-ups: ESPN may publish them late
+MATCHES_A_RUN = 300  # so that other jobs keep their timing during the first download
 RETRY = timedelta(minutes=5)
 FREEZE_BEFORE = timedelta(hours=48)
 
@@ -162,6 +171,67 @@ def _past_players(store: Store, client: httpx.Client, now: datetime) -> None:
             future.result()
 
 
+def _collection(store: Store) -> dict:
+    """How far the big five download has got."""
+    saved = store.snapshots("league_progress")
+    return saved[-1] if saved else {"listed": {}, "tries": {}}
+
+
+def missing_matches(store: Store, again: bool = False) -> list[str]:
+    """Matches still to download, as league/id. With again, includes those worth another try."""
+    progress = _collection(store)
+    done = store.held_match_ids() | {i for i, n in progress["tries"].items() if not again or n >= TRIES}
+    return [i for ids in progress["listed"].values() for i in ids if i.split("/")[1] not in done]
+
+
+def _league_matches(store: Store, client: httpx.Client, now: datetime) -> None:
+    """List every completed match, then download a portion of those we do not hold."""
+    progress = _collection(store)
+    listed, tries = dict(progress["listed"]), dict(progress["tries"])
+    refresh = not missing_matches(store)
+    if refresh:
+        wanted = [(league, y) for league in LEAGUES for y in range(FIRST_YEAR, now.year + 1)
+                  if f"{league}/{y}" not in listed or y >= now.year - (now.month == 1)]
+        with ThreadPoolExecutor(AT_ONCE) as pool:
+            for (league, y), ids in zip(wanted, pool.map(
+                    lambda w: parse_scoreboard(fetch(client, SCOREBOARD.format(league=w[0], year=w[1]))), wanted)):
+                listed[f"{league}/{y}"] = [f"{league}/{i}" for i in ids]
+        if not any(listed.values()):
+            raise BadPayload("no matches listed")
+        store.replace_snapshot("league_progress", now, {"listed": listed, "tries": tries})
+
+    failures: list[Exception] = []
+
+    def get(key: str):
+        league, match = key.split("/")
+        try:
+            return match, parse_summary(fetch(client, SUMMARY.format(league=league, match=match)))
+        except BadPayload as e:
+            log.warning("match %s skipped: %s", key, e)
+            return match, None
+        except httpx.HTTPError as e:
+            failures.append(e)
+            return match, failures
+
+    todo = missing_matches(store, again=refresh)[:MATCHES_A_RUN]
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        for start in range(0, len(todo), 50):
+            found = list(pool.map(get, todo[start:start + 50]))
+            store.save_league_matches([m for _, m in found if m is not None and m is not failures])
+            tries.update({i: tries.get(i, 0) + 1 for i, m in found if m is None})
+            store.replace_snapshot("league_progress", now, {"listed": listed, "tries": tries})
+            if failures:
+                raise failures[0]
+
+
+def _rosters(store: Store, client: httpx.Client, now: datetime) -> None:
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        clubs = [(league, t) for league, teams in zip(LEAGUES, pool.map(
+            lambda x: parse_teams(fetch(client, TEAMS.format(league=x))), LEAGUES)) for t in teams]
+        found = pool.map(lambda c: parse_roster(fetch(client, ROSTER.format(league=c[0], team=c[1])), c[0]), clubs)
+        store.save_targets([t for roster in found for t in roster])
+
+
 def _awaiting_players(store: Store, season: str, now: datetime) -> bool:
     """A United match has just finished and its player numbers are not in yet."""
     recent = [f for f in store.fixtures(season) if f.finished and TEAM in (f.home, f.away) and f.kickoff
@@ -171,7 +241,7 @@ def _awaiting_players(store: Store, season: str, now: datetime) -> bool:
 
 
 _JOBS = {"fpl": _fpl, "football_data": _football_data, "table": _table, "scores": _scores, "players": _players,
-         "past_players": _past_players}
+         "past_players": _past_players, "league_matches": _league_matches, "rosters": _rosters}
 
 
 def _explain(e: Exception) -> str:
@@ -187,8 +257,11 @@ def run_due(store: Store, client: httpx.Client, now: datetime) -> list[str]:
     ran = []
     for name, job in _JOBS.items():
         season = current_season(store, now)
-        urgent = {"scores": lambda: is_live(store.fixtures(season), now),
-                  "players": lambda: _awaiting_players(store, season, now)}.get(name, lambda: False)()
+        live = is_live(store.fixtures(season), now)
+        if live and name in QUIET:
+            continue
+        urgent = {"scores": lambda: live, "players": lambda: _awaiting_players(store, season, now),
+                  "league_matches": lambda: bool(missing_matches(store))}.get(name, lambda: False)()
         if not due(name, store.job(name), now, urgent):
             continue
         ran.append(name)

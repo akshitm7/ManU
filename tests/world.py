@@ -1,7 +1,9 @@
 """A fake internet and season for tests."""
+import copy
 import json
 from datetime import datetime, timedelta, timezone
 from itertools import permutations
+from pathlib import Path
 
 import httpx
 import numpy as np
@@ -23,6 +25,17 @@ def round_robin(n):
         rounds.append([(b, a) if r % 2 else (a, b) for a, b in pairs])
         ring = [ring[0], ring[-1], *ring[1:-1]]
     return rounds
+
+
+_SAMPLE = json.loads((Path(__file__).parent / "fixtures" / "espn_match_own_goal.json").read_bytes())
+LEAGUES = ("eng.1", "esp.1", "ger.1", "ita.1", "fra.1")
+
+
+def summary(match_id):
+    """A real match under another id. Matches 1000 to 1011 belong to the five leagues in turn."""
+    data = copy.deepcopy(_SAMPLE)
+    data["header"].update(id=match_id, league={"slug": LEAGUES[(int(match_id) - 1000) % 5]})
+    return data
 
 
 class World:
@@ -132,6 +145,18 @@ class World:
                 for r in self.appearances(f) if r["element"] == pid]})
         if "fantasy" in url:
             return httpx.Response(200, json=self.fixtures)
+        league = next((x for x in LEAGUES if f"/{x}/" in url), None)
+        if "scoreboard?dates=" in url:
+            ids = [str(i) for i in range(1000, 1012) if LEAGUES[(i - 1000) % 5] == league] if "dates=2023" in url else []
+            return httpx.Response(200, json={"events": [
+                {"id": i, "season": {"year": 2022}, "status": {"type": {"completed": True}}} for i in ids]})
+        if "summary?event=" in url:
+            return httpx.Response(200, json=summary(url.split("event=")[1]))
+        if "/roster" in url:
+            return httpx.Response(200, json={"team": {"displayName": f"Club {league}"}, "athletes": [
+                {"id": f"{league}-{i}", "displayName": f"Player {i}", "age": 20 + i} for i in range(3)]})
+        if url.endswith("/teams"):
+            return httpx.Response(200, json={"sports": [{"leagues": [{"teams": [{"team": {"id": "1"}}]}]}]})
         if "standings" in url:
             fx = sources.parse_fpl_fixtures(json.dumps(self.fixtures).encode(), json.dumps(
                 {"teams": [{"id": i + 1, "name": _CLUBS[n][0]} for i, n in enumerate(NAMES)]}).encode())

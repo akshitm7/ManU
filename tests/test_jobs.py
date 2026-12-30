@@ -26,7 +26,8 @@ def test_when_jobs_are_due():
 
 def test_first_run_collects_everything(empty, client, world):
     store = empty
-    assert set(run_due(store, client, NOW)) == {"fpl", "table", "scores", "football_data", "players", "past_players"}
+    assert set(run_due(store, client, NOW)) == {"fpl", "table", "scores", "football_data", "players", "past_players",
+                                             "league_matches", "rosters"}
     odds = [s for s in store.snapshots("odds") if not s["reconstructed"]]
     assert len(odds) == 1 and odds[0]["played"] == united_played(world)
     assert sum(odds[0]["positions"]["Man United"]) == pytest.approx(1)
