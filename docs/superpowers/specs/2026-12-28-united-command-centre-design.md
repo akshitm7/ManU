@@ -12,6 +12,9 @@ Assumed (stated to the user, not corrected): it is also a flagship portfolio pro
   estimated points added and a confidence level.
 - **News:** official stories first, then trusted press. Injuries feed the predictions.
 - **My calls:** the user predicts scores and is compared with the model over the season.
+- **Team lab** (added 2026-12-30): start from United's last line-up, choose available players and a formation, see how
+  the next match's odds move, and play the match out in the current manager's real style. No tactics settings. Swaps have
+  realistic, small effects. Only the current manager; he is updated by hand when United change him.
 - **Honesty page:** prediction accuracy against bookmakers.
 
 ## Non-goals
@@ -35,7 +38,8 @@ Transfer fees (no reliable source), cloud hosting, user accounts, mobile app.
 | Fantasy Premier League | fixtures, player match stats, injuries | works |
 | ESPN | live scores, tables, squads, and big five line-ups with positions and substitutions since 2022 | works (line-ups checked 2026-12-30) |
 | BBC, Guardian RSS | news | works |
-| manutd.com | official news | page loads; story extraction untested |
+| Sky Sports RSS, ESPN | news | works (2026-12-30) |
+| manutd.com | official news | works: the listing page carries structured data (2026-12-30) |
 | Understat | richer scouting stats | down for maintenance; optional when it returns |
 | FBref, SofaScore, FotMob | none | blocked |
 
