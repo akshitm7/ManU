@@ -2,11 +2,11 @@
 import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Collection
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
 import numpy as np
 
-from united.lineups import ROLES, LeagueMatch, Target
+from united.lineups import LEAGUES, ROLES, LeagueMatch, Target
 from united.players import SquadPlayer
 
 CLUB = "Manchester United"
@@ -20,6 +20,9 @@ class Rules:
     minutes: float = 900  # in league matches since the start of last season
     this_season: float = 450
     top_clubs: bool = False  # whether to include clubs in their league's top four
+
+
+RULES = {"realistic": Rules(), "everyone": Rules(top_clubs=True)}
 
 
 @dataclass
@@ -157,3 +160,16 @@ def shortlist(weak: list[Weakness], records: dict[str, Record], scores: dict[str
             used[p.role] += 1
             picks.append(p)
     return picks
+
+
+def report(matches: list[LeagueMatch], season: str, stats: dict, targets: list[Target], squad: list[SquadPlayer]) -> dict:
+    """Everything the Signings page shows."""
+    from united.evidence import scores, story  # evidence compares players using the records made here
+    records = find_records(matches, season)
+    marks = scores(stats, records)
+    weak, top, loans = weak_roles(records, marks), top_clubs(matches, season), on_loan(squad, targets)
+    return {
+        "season": season, "compared": len(marks),
+        "roles": [{**asdict(w), "name": ROLES[w.role], "gap": w.gap} for w in weak],
+        "lists": {name: [{**asdict(p), "key": p.role, "league": LEAGUES[p.league], **story(p.player, p.role, stats, records)}
+                         for p in shortlist(weak, records, marks, targets, top, rules, loans)] for name, rules in RULES.items()}}

@@ -72,6 +72,16 @@ details { margin-top: 1rem; } summary { cursor: pointer; padding: .5rem 0; }
 .ratings { max-width: 44rem; } .key i { display: inline-block; vertical-align: middle; margin-inline: .25rem; } .key .dash { margin-left: 1rem; width: 1.25rem; border-top: 2px dashed #000; } .key .dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--red); }
 polyline.expected { stroke: #000; stroke-width: 1.5; stroke-dasharray: 4 3; }
 
+.gaps { max-width: 60rem; } .gaps th[scope=row] { width: 42%; } .gaps small { display: block; } .gaps thead th:last-child { text-align: center; }
+.gap { position: relative; height: 1.5rem; background: linear-gradient(#000, #000) center / 1px 100% no-repeat; }
+.gap i { position: absolute; top: .25rem; height: 1rem; } .gap span { position: absolute; top: 0; }
+.behind i { right: 50%; background: var(--red); border-radius: 4px 0 0 4px; } .ahead i { left: 50%; background: #000; border-radius: 0 4px 4px 0; }
+.picks { list-style: none; margin: 1.5rem 0 0; padding: 0; }
+.pick { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 8fr); gap: 1rem 2.5rem; padding: 1.5rem 0; border-top: 1px solid var(--line); }
+.pick p { margin: 0; } h3 { font: 600 1.75rem/1.1 var(--display); font-stretch: 75%; margin: 0 0 .4rem; }
+.marks b { font: 700 2.75rem/1 var(--display); font-stretch: 75%; } .why td, .why th { padding-block: .35rem; } .why td { width: 6rem; } .why td:last-child, .why thead th:last-child { width: 40%; }
+.pick .doubt { margin-top: .75rem; } .switch { max-width: 65ch; }
+
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 2rem; }
 figure { margin: 0; } figcaption { display: flex; justify-content: space-between; gap: 1rem; }
 svg { width: 100%; display: block; touch-action: pan-y; }
@@ -98,7 +108,7 @@ button:hover { background: #000; color: #fff; }
 .socks dd { margin: 0; color: #bdbdbd; } .socks p { color: #bdbdbd; max-width: 70ch; font-size: .875rem; margin: 1.5rem 0 0; }
 
 @media (max-width: 56rem) {
-  .columns, .columns.even, .whatif { grid-template-columns: minmax(0, 1fr); }
+  .columns, .columns.even, .whatif, .pick { grid-template-columns: minmax(0, 1fr); }
   .hero { padding-block: 1.5rem 2rem; }
 }
 @media (max-width: 30rem) {

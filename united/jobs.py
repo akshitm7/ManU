@@ -22,6 +22,7 @@ from united.players import (
     parse_gameweek_fixtures, parse_gameweeks, parse_past_players, parse_player_history, parse_squad,
 )
 from united.season import SeasonSim, find_deductions, simulate, table
+from united.signings import report
 from united.sources import (
     ESPN_SCORES, ESPN_TABLE, FOOTBALL_DATA, FPL_FIXTURES, FPL_TEAMS, BadPayload, fetch,
     parse_espn_scores, parse_espn_table, parse_football_data, parse_fpl_fixtures,
@@ -282,6 +283,28 @@ def _player_stats(store: Store, client: httpx.Client, now: datetime) -> None:
     store.replace_snapshot("player_stats", now, {"season": season, "players": found})
 
 
+def update_signings(store: Store, now: datetime) -> None:
+    """Rank signings again when a match, squad or set of player numbers has arrived since last time."""
+    stats, season = store.snapshots("player_stats"), current_season(store, now)
+    if not stats or stats[-1]["season"] != season or not store.targets() or not lineups_ready(store, now):
+        return
+    signature = [season, len(store.held_match_ids()), stats[-1]["made_at"], str(store.job("rosters").last_success)]
+    saved = store.snapshots("signings")
+    if saved and saved[-1]["signature"] == signature:
+        return
+    first = _last_season(store, now)
+    found = report(store.league_matches(season_code(datetime(first, 8, 1).date())), season, stats[-1]["players"],
+                   store.targets(), store.squad(TEAM))
+    store.replace_snapshot("signings", now, {**found, "signature": signature})
+
+
+def collected(store: Store, now: datetime) -> tuple[int, int]:
+    """How many of the matches needed for signings are held, and how many there are."""
+    first = _last_season(store, now)
+    total = sum(year >= first for found in _collection(store)["listed"].values() for _, year in found)
+    return total - len(missing_matches(store, first)), total
+
+
 def _awaiting_players(store: Store, season: str, now: datetime) -> bool:
     """A United match has just finished and its player numbers are not in yet."""
     recent = [f for f in store.fixtures(season) if f.finished and TEAM in (f.home, f.away) and f.kickoff
@@ -326,6 +349,7 @@ def run_due(store: Store, client: httpx.Client, now: datetime) -> list[str]:
     if ran:
         rebuild(store, now)
         _backfill(store, now)
+        update_signings(store, now)
     _freeze_predictions(store, now)
     _forecast_players(store, now)
     return ran

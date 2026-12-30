@@ -43,6 +43,12 @@
     <p class="note">This does not change the odds. <a href="/players">See the news and expected ratings</a>.</p>
   </section>
   {% endif %}
+  {% if weak %}
+  <section>
+    <h2>Where to strengthen</h2>
+    <p>United are weakest at {{ weak.name|lower }}.{% if weak.pick and weak.pick.key == weak.role %} The top suggestion is {{ weak.pick.name }} of {{ weak.pick.club }}.{% endif %} <a href="/signings">See all the suggestions</a>.</p>
+  </section>
+  {% endif %}
   <section>
     <h2>Last five</h2>
     {% if recent %}

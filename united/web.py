@@ -21,6 +21,7 @@ from united.season import simulate, table
 from united.store import Store
 from united.strength import fit
 from united.web_players import absences, add_player_pages
+from united.web_signings import add_signing_pages, weakest
 
 HERE = Path(__file__).parent
 SOURCES = {"fpl": "Fixtures and results", "scores": "Live scores", "table": "Official table",
@@ -174,7 +175,7 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
         place = next(i for i, r in enumerate(rows, 1) if r.team == TEAM)
         return show(request, "home", match=match, live=_live(store, now), ladder=ladder, latest=latest, team=TEAM,
                     place=place, points=rows[place - 1].points, over=not any(not x.finished for x in fixtures),
-                    goals=GOAL_NAMES, out=absences(store), recent=_recent(store, season, fixtures))
+                    goals=GOAL_NAMES, out=absences(store), weak=weakest(store), recent=_recent(store, season, fixtures))
 
     @app.get("/odds")
     def season_odds(request: Request):
@@ -229,4 +230,5 @@ def create_app(store: Store, clock: Callable[[], datetime]) -> FastAPI:
                 "points": float(sim.points[:, sim.teams.index(TEAM)].mean())}
 
     add_player_pages(app, store, clock, show)
+    add_signing_pages(app, store, clock, show)
     return app
