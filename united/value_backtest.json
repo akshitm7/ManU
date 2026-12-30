@@ -1,0 +1,115 @@
+{
+ "chosen": {
+  "half_life_days": 730.0,
+  "spread": 0.06,
+  "use_stats": true,
+  "club_spread": 0.2,
+  "shots_weight": 0.4,
+  "attack": true,
+  "defence": true
+ },
+ "rival": {
+  "half_life_days": 730.0,
+  "spread": 0.06,
+  "use_stats": false,
+  "club_spread": 0.3,
+  "shots_weight": 0.4,
+  "attack": false,
+  "defence": false
+ },
+ "choosing": {
+  "clubs_only": 6.170133067052941,
+  "players": 6.164082489531679,
+  "all": {
+   "365 days, clubs 0.2, shots 0.0": 6.175857434154877,
+   "365 days, clubs 0.2, shots 0.4": 6.17993344229235,
+   "365 days, clubs 0.2, shots 0.8": 6.192197893833912,
+   "365 days, clubs 0.3, shots 0.0": 6.171373995899644,
+   "365 days, clubs 0.3, shots 0.4": 6.171860460205598,
+   "365 days, clubs 0.3, shots 0.8": 6.183575071269292,
+   "730 days, clubs 0.2, shots 0.0": 6.172720047827833,
+   "730 days, clubs 0.2, shots 0.4": 6.175807332165348,
+   "730 days, clubs 0.2, shots 0.8": 6.187847150351542,
+   "730 days, clubs 0.3, shots 0.0": 6.170753387374211,
+   "730 days, clubs 0.3, shots 0.4": 6.170133067052941,
+   "730 days, clubs 0.3, shots 0.8": 6.181316886401201,
+   "730 days, clubs 0.2, shots 0.0, players 0.03, no stats": 6.17057524260764,
+   "730 days, clubs 0.2, shots 0.4, players 0.03, no stats": 6.171939686511907,
+   "730 days, clubs 0.2, shots 0.8, players 0.03, no stats": 6.1838441700156,
+   "730 days, clubs 0.3, shots 0.0, players 0.03, no stats": 6.170788531163287,
+   "730 days, clubs 0.3, shots 0.4, players 0.03, no stats": 6.168490528740136,
+   "730 days, clubs 0.3, shots 0.8, players 0.03, no stats": 6.179311128286822,
+   "730 days, clubs 0.2, shots 0.0, players 0.03, with stats": 6.178898937598508,
+   "730 days, clubs 0.2, shots 0.4, players 0.03, with stats": 6.165086824300799,
+   "730 days, clubs 0.2, shots 0.8, players 0.03, with stats": 6.171281800959821,
+   "730 days, clubs 0.3, shots 0.0, players 0.03, with stats": 6.183789032778663,
+   "730 days, clubs 0.3, shots 0.4, players 0.03, with stats": 6.166429385267869,
+   "730 days, clubs 0.3, shots 0.8, players 0.03, with stats": 6.1709097605095495,
+   "730 days, clubs 0.2, shots 0.0, players 0.06, no stats": 6.167929449238188,
+   "730 days, clubs 0.2, shots 0.4, players 0.06, no stats": 6.168540456610644,
+   "730 days, clubs 0.2, shots 0.8, players 0.06, no stats": 6.180515041474772,
+   "730 days, clubs 0.3, shots 0.0, players 0.06, no stats": 6.168362763266546,
+   "730 days, clubs 0.3, shots 0.4, players 0.06, no stats": 6.165810246880233,
+   "730 days, clubs 0.3, shots 0.8, players 0.06, no stats": 6.17686457702071,
+   "730 days, clubs 0.2, shots 0.0, players 0.06, with stats": 6.178780603918809,
+   "730 days, clubs 0.2, shots 0.4, players 0.06, with stats": 6.164082489531679,
+   "730 days, clubs 0.2, shots 0.8, players 0.06, with stats": 6.169965123609048,
+   "730 days, clubs 0.3, shots 0.0, players 0.06, with stats": 6.183119287923584,
+   "730 days, clubs 0.3, shots 0.4, players 0.06, with stats": 6.165311997406824,
+   "730 days, clubs 0.3, shots 0.8, players 0.06, with stats": 6.169729136001608,
+   "730 days, clubs 0.2, shots 0.0, players 0.1, no stats": 6.170024128626239,
+   "730 days, clubs 0.2, shots 0.4, players 0.1, no stats": 6.166583042128663,
+   "730 days, clubs 0.2, shots 0.8, players 0.1, no stats": 6.177449999336529,
+   "730 days, clubs 0.3, shots 0.0, players 0.1, no stats": 6.170242142152973,
+   "730 days, clubs 0.3, shots 0.4, players 0.1, no stats": 6.164442375976923,
+   "730 days, clubs 0.3, shots 0.8, players 0.1, no stats": 6.174661891588254,
+   "730 days, clubs 0.2, shots 0.0, players 0.1, with stats": 6.18423535170744,
+   "730 days, clubs 0.2, shots 0.4, players 0.1, with stats": 6.165440460883608,
+   "730 days, clubs 0.2, shots 0.8, players 0.1, with stats": 6.169579200020082,
+   "730 days, clubs 0.3, shots 0.0, players 0.1, with stats": 6.187496523808962,
+   "730 days, clubs 0.3, shots 0.4, players 0.1, with stats": 6.166345470580902,
+   "730 days, clubs 0.3, shots 0.8, players 0.1, with stats": 6.169428709527823
+  }
+ },
+ "held_out": {
+  "matches": 1750,
+  "with_newcomers": 1741,
+  "clubs_loss": 6.243290556176663,
+  "both": {
+   "gain": -0.019566686168503326,
+   "interval": [
+    -0.032881413453970686,
+    -0.005174607461382174
+   ],
+   "gain_all": -0.019612041356982194,
+   "interval_all": [
+    -0.033809642474365374,
+    -0.005303866503763944
+   ]
+  },
+  "attack": {
+   "gain": -0.00321803175881732,
+   "interval": [
+    -0.012651319924763215,
+    0.006551368690825692
+   ],
+   "gain_all": -0.0028858870879031784,
+   "interval_all": [
+    -0.012658762138477744,
+    0.00683220566331689
+   ]
+  },
+  "defence": {
+   "gain": -0.021120117760744933,
+   "interval": [
+    -0.03240871819208545,
+    -0.009677864186203934
+   ],
+   "gain_all": -0.021376597594913813,
+   "interval_all": [
+    -0.032839337549348056,
+    -0.009510132798318855
+   ]
+  }
+ }
+}

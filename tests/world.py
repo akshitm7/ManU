@@ -72,6 +72,7 @@ class World:
             united[i].update(changes, news_added=since if "news" in changes else None)
         self.checked = 17  # gameweeks FPL has finished checking
         self.broken = {}
+        self.league_years = {}  # by big five match id
         self.calls = []
 
     def gameweek(self):
@@ -147,9 +148,9 @@ class World:
             return httpx.Response(200, json=self.fixtures)
         league = next((x for x in LEAGUES if f"/{x}/" in url), None)
         if "scoreboard?dates=" in url:
-            ids = [str(i) for i in range(1000, 1012) if LEAGUES[(i - 1000) % 5] == league] if "dates=2023" in url else []
+            ids = [str(i) for i in range(1000, 1012) if LEAGUES[(i - 1000) % 5] == league] if "dates=2025" in url else []
             return httpx.Response(200, json={"events": [
-                {"id": i, "season": {"year": 2022}, "status": {"type": {"completed": True}}} for i in ids]})
+                {"id": i, "season": {"year": self.league_years.get(i, 2025)}, "status": {"type": {"completed": True}}} for i in ids]})
         if "summary?event=" in url:
             return httpx.Response(200, json=summary(url.split("event=")[1]))
         if "/athletes/" in url:

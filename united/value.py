@@ -1,10 +1,12 @@
-"""What each player adds to goals scored and prevents in goals conceded.
+"""An experiment: what does each player add to goals scored, and prevent in goals conceded?
+
+It failed its test on a held-out season (docs/signing-accuracy.md), so the app does not use it.
 
 Every match is cut into stretches during which the same players were on the pitch. The goals in each stretch
 are explained by the league, home advantage, the two clubs and the players, all at once. A player's worth is
 what is left once his team-mates, opponents and club have been allowed for.
 
-Run `python -m united.value` to repeat the test of this method.
+Run `python -m united.value` to repeat it. The first run downloads about 5,000 older matches.
 """
 import json
 import os
@@ -272,19 +274,6 @@ def fit_values(matches: list[LeagueMatch], as_of: datetime, cfg: ValueConfig) ->
             for i, p in enumerate(d.players)}
 
 
-def _saved() -> dict:
-    return json.loads(BACKTEST.read_text(encoding="utf-8")) if BACKTEST.exists() else {}
-
-
-SHIPPED = ValueConfig(**_saved().get("chosen", {"half_life_days": 730.0, "spread": 0.06, "use_stats": True}))
-
-
-def confidence(v: Value) -> str:
-    """By how small the error is compared with not knowing the player at all."""
-    left = np.hypot(v.attack_error, v.defence_error) / (np.sqrt(2) * SHIPPED.spread)
-    return "high" if left < 0.75 else "medium" if left < 0.9 else "low"
-
-
 # --- The test of the method ---
 
 CHOOSING, HELD_OUT = ("2324", "2425"), "2526"
@@ -363,9 +352,13 @@ def examine(matches: list[LeagueMatch], report: dict) -> dict:
 
 
 if __name__ == "__main__":
+    from united.jobs import collect
     from united.config import DB_PATH
     from united.store import Store
-    held = Store(DB_PATH).league_matches()
+    from united.lineups import FIRST_YEAR
+    store = Store(DB_PATH)
+    collect(store, FIRST_YEAR)
+    held = store.league_matches()
     found = examine(held, choose(held))
     BACKTEST.write_text(json.dumps(found, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(found, indent=1))

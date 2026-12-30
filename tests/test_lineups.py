@@ -8,7 +8,9 @@ import pytest
 from tests.world import NOW
 from united import jobs
 from united.jobs import run_due
-from united.lineups import parse_player_stats, parse_roster, parse_scoreboard, parse_summary, parse_teams
+from united.lineups import (
+    parse_player_stats, parse_roster, parse_scoreboard, parse_summary, parse_teams, roles,
+)
 from united.sources import BadPayload
 
 HERE = Path(__file__).parent / "fixtures"
@@ -90,7 +92,26 @@ def test_unknown_position_is_rejected():
 def test_scoreboard_lists_only_completed_matches_with_their_season():
     event = lambda i, done, year: {"id": i, "season": {"year": year}, "date": "2026-03-01T15:00Z", "status": {"type": {"completed": done}}}
     raw = json.dumps({"events": [event("1", True, 2025), event("2", False, 2026), event("3", True, 2021)]}).encode()
-    assert parse_scoreboard(raw) == ["1"]  # 3 is from before the first season we use
+    assert parse_scoreboard(raw) == [("1", 2025), ("3", 2021)]
+
+
+@pytest.mark.parametrize("labels, expected", [
+    ("G RB CD-R CD-L LB LM RM AM AM-L AM-R F", "GK RB CB CB LB CM CM AM W W ST"),  # 4-2-3-1
+    ("G RB CD-R CD-L LB LM CM RM LF RF F", "GK RB CB CB LB CM CM CM W W ST"),  # 4-3-3
+    ("G RB CD-R CD-L LB LM CM-L CM-R RM CF-L CF-R", "GK RB CB CB LB W CM CM W ST ST"),  # 4-4-2
+    ("G CD CD-R CD-L LM CM-L CM-R RM CF-L CF-R F", "GK CB CB CB LB CM CM RB W W ST"),  # 3-4-2-1
+    ("G CD CD-R CD-L SW LM CM-L CM-R RM CF-L CF-R", "GK CB CB CB CM LB CM CM RB ST ST"),  # 3-1-4-2
+])
+def test_role_depends_on_the_formation(labels, expected):
+    assert roles(labels.split()) == expected.split()
+
+
+def test_only_last_season_and_this_one_are_downloaded(empty, client, world, only_big_five):
+    world.league_years = {"1003": 2024}
+    run_due(empty, client, NOW)
+    assert "1003" not in asked(world) and len(empty.league_matches()) == 11
+    jobs._league_matches(empty, client, NOW, first=2022)
+    assert len(empty.league_matches()) == 12
 
 
 def test_roster():

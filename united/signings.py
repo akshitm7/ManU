@@ -2,23 +2,15 @@
 import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Collection
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 
 import numpy as np
 
-from united.domain import Fixture
 from united.lineups import ROLES, LeagueMatch, Target
 from united.players import SquadPlayer
-from united.season import simulate
-from united.strength import _FIRST, Strengths, outcome_probs
-from united.value import Value, confidence
 
 CLUB = "Manchester United"
-SHARE = 0.8  # of the minutes in his role a signing is assumed to play
-SLOTS = {"GK": 1, "RB": 1, "CB": 2, "LB": 1, "CM": 3, "W": 2, "ST": 1}  # in a typical line-up
-GOALS = 1.4  # a typical team's goals in a match, to turn log effects into goals
 WEAKEST, PER_ROLE, PICKS = 3, 2, 5
-_80_PERCENT = 1.28
 
 
 @dataclass(frozen=True)
@@ -34,7 +26,8 @@ class Rules:
 class Record:
     """A player's league matches since the start of last season."""
     name: str
-    club: str = ""
+    club: str = ""  # where he last played
+    league: str = ""
     minutes: float = 0.0
     minutes_this_season: float = 0.0
     roles: Counter = field(default_factory=Counter)
@@ -49,11 +42,13 @@ class Record:
 @dataclass(frozen=True)
 class Weakness:
     role: str
-    gap: float  # goals a match against the middle Premier League club; negative is worse
-    players: list[tuple[str, float]]  # United's, with this season's minutes there
-    attack: float
-    defence: float
-    error: float
+    score: float | None  # United's regulars there, 0 to 100, weighted by minutes; None without one
+    middle: float  # the middle Premier League club
+    players: list[tuple[str, int]]  # United's, with this season's minutes there
+
+    @property
+    def gap(self) -> float:
+        return 0.0 if self.score is None else self.score - self.middle
 
 
 @dataclass(frozen=True)
@@ -65,10 +60,7 @@ class Pick:
     age: int
     role: str
     minutes: int
-    points: float  # over 38 matches
-    low: float
-    high: float
-    survival: float  # this season, if he started from the next match
+    score: float
     confidence: str
     new_to_england: bool
 
@@ -85,6 +77,7 @@ def find_records(matches: list[LeagueMatch], season: str) -> dict[str, Record]:
         for s in m.spells:
             r = found.setdefault(s.player, Record(s.name))
             r.club = m.home if s.side == "home" else m.away
+            r.league = m.league
             r.clubs.add(r.club)
             r.leagues.add(m.league)
             r.minutes += s.off - s.on
@@ -94,32 +87,22 @@ def find_records(matches: list[LeagueMatch], season: str) -> dict[str, Record]:
     return found
 
 
-def weak_roles(matches: list[LeagueMatch], values: dict[str, Value], season: str) -> list[Weakness]:
-    """Every role, worst first, by who has actually played there this season."""
-    minutes: dict[tuple[str, str], Counter] = defaultdict(Counter)
-    names = {}
-    for m in matches:
-        if m.season == season and m.league == "eng.1":
-            for s in m.spells:
-                minutes[s.role, m.home if s.side == "home" else m.away][s.player] += s.off - s.on
-                names[s.player] = s.name
-
-    def average(played: Counter, part: str) -> float:
-        return sum(n * getattr(values[p], part) for p, n in played.items() if p in values) / max(sum(played.values()), 1e-9)
-
+def weak_roles(records: dict[str, Record], scores: dict[str, float]) -> list[Weakness]:
+    """Every role, worst first: United's regulars against those of the middle Premier League club."""
     found = []
     for role in ROLES:
-        clubs = {c: played for (r, c), played in minutes.items() if r == role}
-        ours = clubs.pop(CLUB, None)
-        if not ours or not clubs:
-            continue
-        attack, defence = average(ours, "attack"), average(ours, "defence")
-        middle = float(np.median([average(p, "attack") + average(p, "defence") for p in clubs.values()]))
-        share = np.array([n for n in ours.values()]) / sum(ours.values())
-        errors = np.array([[values[p].attack_error, values[p].defence_error] if p in values else [0, 0] for p in ours])
-        found.append(Weakness(role, GOALS * SLOTS[role] * (attack + defence - middle),
-                              [(names[p], n) for p, n in ours.most_common(4)], attack, defence,
-                              float(np.sqrt((share[:, None] ** 2 * errors ** 2).sum()))))
+        clubs: dict[str, list[tuple[float, float]]] = defaultdict(list)
+        ours = []
+        for p, r in records.items():
+            if r.league == "eng.1" and r.minutes_this_season and r.role == role:
+                if r.club == CLUB:
+                    ours.append((r.name, round(r.minutes_this_season)))
+                if p in scores:
+                    clubs[r.club].append((scores[p], r.minutes_this_season))
+        average = {c: sum(v * n for v, n in x) / sum(n for _, n in x) for c, x in clubs.items()}
+        score = average.pop(CLUB, None)
+        if average:
+            found.append(Weakness(role, score, float(np.median(list(average.values()))), sorted(ours, key=lambda x: -x[1])[:3]))
     return sorted(found, key=lambda w: w.gap)
 
 
@@ -147,66 +130,30 @@ def on_loan(squad: list[SquadPlayer], targets: list[Target]) -> set[str]:
             if _plain(t.name).endswith(name) and any(w in news for w in _plain(t.club).split() if len(w) >= 4)}
 
 
-class Impact:
-    """What a change in a club's strength is worth, using the season model."""
-
-    def __init__(self, s: Strengths, fixtures: list[Fixture], deductions: dict[str, int], team: str, sims: int = 20000):
-        self.s, self.fixtures, self.deductions, self.team, self.sims = s, fixtures, deductions, team, sims
-        self.others = sorted({f.home for f in fixtures} - {team})
-        self.base = self._expected(s)
-
-    def shifted(self, attack: float, defence: float) -> Strengths:
-        params, i = self.s.params.copy(), self.s.teams.index(self.team)
-        params[_FIRST + i] += attack
-        params[_FIRST + len(self.s.teams) + i] += defence
-        return replace(self.s, params=params)
-
-    def _expected(self, s: Strengths) -> float:
-        """Average points from playing every other club home and away. Exact, so there is no luck to average out."""
-        total = 0.0
-        for other in self.others:
-            win, draw, _ = outcome_probs(s, self.team, other)
-            _, away_draw, away_win = outcome_probs(s, other, self.team)
-            total += 3 * (win + away_win) + draw + away_draw
-        return total
-
-    def points(self, attack: float, defence: float) -> float:
-        return self._expected(self.shifted(attack, defence)) - self.base
-
-    def survival(self, attack: float, defence: float) -> float:
-        sim = simulate(self.shifted(attack, defence), self.fixtures, self.deductions, self.sims)
-        return sim.prob(self.team, 1, 17)
+def _confidence(r: Record) -> str:
+    """Never high: these numbers describe players, and have not been shown to predict results."""
+    return "medium" if r.role in ("CM", "AM", "W", "ST") and r.minutes >= 1800 else "low"
 
 
-def shortlist(weak: list[Weakness], records: dict[str, Record], values: dict[str, Value], targets: list[Target], impact,
+def shortlist(weak: list[Weakness], records: dict[str, Record], scores: dict[str, float], targets: list[Target],
               top: set[str], rules: Rules, loans: Collection[str]) -> list[Pick]:
-    """The best few realistic players for United's weakest roles, by points added."""
-    roles = {w.role: w for w in weak[:WEAKEST]}
+    """The best few realistic players for United's weakest roles. Biggest improvement on United's own first."""
+    ours = {w.role: w.score for w in weak[:WEAKEST] if w.gap < 0}
     found = []
     for t in targets:
-        r, v = records.get(t.player), values.get(t.player)
-        if not r or not v or t.player in loans or CLUB in r.clubs or t.club == CLUB or r.role not in roles:
+        r = records.get(t.player)
+        if not r or t.player not in scores or t.player in loans or CLUB in r.clubs or t.club == CLUB or r.role not in ours:
             continue
         if (t.age is None or not rules.ages[0] <= t.age <= rules.ages[1] or r.minutes < rules.minutes
                 or r.minutes_this_season < rules.this_season or (t.club in top and not rules.top_clubs)):
             continue
-        w = roles[r.role]
-        attack, defence = SHARE * (v.attack - w.attack), SHARE * (v.defence - w.defence)
-        points = impact.points(attack, defence)
-        # The spread of points that comes from not knowing either player exactly.
-        slope = [(impact.points(attack + a, defence + d) - points) / 0.01 for a, d in ((0.01, 0), (0, 0.01))]
-        spread = SHARE * _80_PERCENT * float(np.sqrt(
-            (slope[0] * v.attack_error) ** 2 + (slope[1] * v.defence_error) ** 2 + (np.mean(slope) * w.error) ** 2))
-        if points > 1e-9:
-            found.append((points, spread, attack, defence, t, r, v))
-    found.sort(key=lambda x: -x[0])
+        if scores[t.player] > ours[r.role]:
+            found.append(Pick(t.player, t.name, t.club, t.league, t.age, r.role, round(r.minutes), scores[t.player],
+                              _confidence(r), "eng.1" not in r.leagues))
+    found.sort(key=lambda p: (ours[p.role] - p.score, p.name))
     picks, used = [], Counter()
-    for points, spread, attack, defence, t, r, v in found:
-        if len(picks) == PICKS:
-            break
-        if used[r.role] == PER_ROLE:
-            continue
-        used[r.role] += 1
-        picks.append(Pick(t.player, t.name, t.club, t.league, t.age, r.role, round(r.minutes), points, points - spread,
-                          points + spread, impact.survival(attack, defence), confidence(v), "eng.1" not in r.leagues))
+    for p in found:
+        if used[p.role] < PER_ROLE and len(picks) < PICKS:
+            used[p.role] += 1
+            picks.append(p)
     return picks

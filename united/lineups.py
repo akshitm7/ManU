@@ -14,13 +14,14 @@ ROSTER = SITE + "/teams/{team}/roster"
 PLAYER_STATS = ("https://sports.core.api.espn.com/v2/sports/soccer/leagues/{league}/seasons/{year}/types/1/athletes/"
                 "{player}/statistics")
 LEAGUES = {"eng.1": "Premier League", "esp.1": "La Liga", "ger.1": "Bundesliga", "ita.1": "Serie A", "fra.1": "Ligue 1"}
-FIRST_YEAR = 2022
+FIRST_YEAR = 2022  # the earliest season used, and only to test united.value
 _ROLES = {
     "GK": "G", "RB": "RB RWB", "CB": "CD CD-L CD-R CB SW LCB RCB", "LB": "LB LWB",
-    "CM": "CM CM-L CM-R DM DM-L DM-R AM M LCM RCM", "W": "LM RM AM-L AM-R LW RW LF RF", "ST": "F CF CF-L CF-R LCF RCF",
+    "CM": "CM CM-L CM-R DM DM-L DM-R LCM RCM", "AM": "AM", "W": "LM RM AM-L AM-R LW RW LF RF",
+    "ST": "F CF CF-L CF-R LCF RCF M",  # M is only seen up front, in a 4-3-1-2
 }
 ROLES = {"GK": "Goalkeeper", "RB": "Right-back", "CB": "Centre-back", "LB": "Left-back", "CM": "Central midfielder",
-         "W": "Winger", "ST": "Striker"}
+         "AM": "Attacking midfielder", "W": "Winger", "ST": "Striker"}
 _ROLE_OF = {label: role for role, labels in _ROLES.items() for label in labels.split()}
 
 
@@ -63,16 +64,31 @@ class Target:
 
 
 @strict
-def parse_scoreboard(raw: bytes) -> list[str]:
-    """Completed matches in a calendar year, from the first season we use."""
-    return [e["id"] for e in json.loads(raw)["events"]
-            if e["status"]["type"]["completed"] and e["season"]["year"] >= FIRST_YEAR]
+def parse_scoreboard(raw: bytes) -> list[tuple[str, int]]:
+    """Completed matches in a calendar year, with the year each one's season began."""
+    return [(e["id"], e["season"]["year"]) for e in json.loads(raw)["events"] if e["status"]["type"]["completed"]]
 
 
-def _role(label: str) -> str:
-    if label not in _ROLE_OF:
-        raise BadPayload(f"unknown position: {label}")
-    return _ROLE_OF[label]
+def roles(labels: list[str]) -> list[str]:
+    """Each starter's role. The same label means different things in different formations."""
+    team = set(labels)
+    back_three = not team & {"LB", "RB", "LWB", "RWB"}
+    found = []
+    for label in labels:
+        if label not in _ROLE_OF:
+            raise BadPayload(f"unknown position: {label}")
+        role = _ROLE_OF[label]
+        if label in ("LM", "RM"):
+            if back_three:
+                role = "LB" if label == "LM" else "RB"  # wing-backs
+            elif not {"CM-L", "CM-R"} <= team:
+                role = "CM"  # the pair in a 4-2-3-1, or two of the three in a 4-3-3
+        elif label in ("CF-L", "CF-R") and "F" in team:
+            role = "W"  # inside forwards either side of a striker
+        elif label == "SW" and {"CD", "CD-L", "CD-R"} <= team:
+            role = "CM"  # in front of a back three, not behind it
+        found.append(role)
+    return found
 
 
 @strict
@@ -89,7 +105,8 @@ def parse_summary(raw: bytes) -> LeagueMatch | None:
             return None
         for p in r["roster"]:
             people[p["athlete"]["id"]] = (p, r["homeAway"])
-        playing.update({p["athlete"]["id"]: (_role(p["position"]["abbreviation"]), 0.0) for p in starters})
+        found = roles([p["position"]["abbreviation"] for p in starters])
+        playing.update({p["athlete"]["id"]: (role, 0.0) for p, role in zip(starters, found)})
     if len(playing) != 22:
         return None
 

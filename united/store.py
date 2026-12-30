@@ -149,10 +149,10 @@ class Store:
         with self._db() as db:
             db.executemany("INSERT OR REPLACE INTO league_matches VALUES (?,?,?,?,?,?,?,?)", rows)
 
-    def league_matches(self) -> list[LeagueMatch]:
-        """Big five matches with line-ups, oldest first."""
+    def league_matches(self, since: str = "") -> list[LeagueMatch]:
+        """Big five matches with line-ups from a season onwards, oldest first."""
         with self._db() as db:
-            rows = db.execute("SELECT * FROM league_matches ORDER BY kickoff, id").fetchall()
+            rows = db.execute("SELECT * FROM league_matches WHERE season >= ? ORDER BY kickoff, id", (since,)).fetchall()
         return [LeagueMatch(*r[:3], _time(r[3]), *r[4:6], tuple(Spell(*s) for s in json.loads(r[6])),
                             tuple((t, side) for t, side in json.loads(r[7]))) for r in rows]
 

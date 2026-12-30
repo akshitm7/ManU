@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from tests.big5 import Big5
-from united.value import BACKTEST, SHIPPED, ValueConfig, confidence, fit_values, stretches
+from united.value import BACKTEST, ValueConfig, fit_values, stretches
 
 CFG = ValueConfig(half_life_days=730, spread=0.12, use_stats=False)
 
@@ -76,7 +76,7 @@ def test_few_minutes_stay_near_average(big5):
     lucky = replace(last, spells=tuple(replace(s, player="new") if i == 5 else s for i, s in enumerate(last.spells)),
                     goals=tuple((float(t), last.spells[5].side) for t in range(1, 4)))
     v = fit_values(matches[:-1] + [lucky], last.kickoff + timedelta(days=1), CFG)["new"]
-    assert abs(v.attack) < 0.05 and v.attack_error > 0.1 and confidence(v) == "low"
+    assert abs(v.attack) < 0.05 and v.attack_error > 0.1
 
 
 def test_only_earlier_matches_are_used(big5):
@@ -134,6 +134,7 @@ def test_contest_sees_only_the_past_and_counts_every_match(big5):
     assert newcomers(past + later, "2526").sum() > 0 and newcomers(past, "2425").sum() == 0
 
 
-def test_shipped_settings_match_the_backtest_file():
-    saved = json.loads(BACKTEST.read_text())
-    assert vars(SHIPPED) == saved["chosen"]
+def test_published_verdict_matches_the_saved_result():
+    """The app leaves this method out because neither part beat knowing only the clubs."""
+    held = json.loads(BACKTEST.read_text())["held_out"]
+    assert held["attack"]["interval"][0] < 0 and held["defence"]["interval"][0] < 0
