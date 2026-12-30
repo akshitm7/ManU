@@ -146,3 +146,53 @@ def test_position_without_a_regular_is_explained(ready):
     ready.replace_snapshot("signings", NOW, data)
     page = browse(ready).get("/signings").text
     assert "United have no regular left-back" in page and page.count('class="pick"') == 2
+
+
+def next_season(store, monkeypatch, players=0):
+    """The new fixture list is out, and this many players have been regulars."""
+    from united import jobs
+    monkeypatch.setattr(jobs, "current_season", lambda store, now: "2728")
+    monkeypatch.setattr("united.web_signings.current_season", lambda store, now: "2728")
+    if players:
+        held = store.snapshots("player_stats")[-1]["players"]
+        store.replace_snapshot("player_stats", NOW, {"season": "2728", "players": dict(list(held.items())[:players])})
+
+
+@pytest.mark.parametrize("players", [0, 40])
+def test_last_seasons_list_stays_until_enough_is_known(ready, monkeypatch, players):
+    before = ready.snapshots("signings")[-1]
+    next_season(ready, monkeypatch, players)
+    update_signings(ready, NOW + timedelta(days=230))
+    assert ready.snapshots("signings")[-1] == before
+    page = browse(ready).get("/signings").text
+    assert "Based on 2026/27" in page and page.count('class="pick"') == 2
+
+
+def test_current_list_does_not_mention_an_old_season(ready):
+    assert "Based on" not in browse(ready).get("/signings").text
+
+
+def test_waiting_for_numbers_is_not_called_a_download(store):
+    page = browse(store).get("/signings").text  # every match is held, but nobody has enough minutes
+    assert "first run" not in page and "enough minutes" in page
+
+
+def test_failed_ranking_never_stops_the_other_work(ready, client, monkeypatch):
+    from united import jobs
+    monkeypatch.setattr(jobs, "report", lambda *a: 1 / 0)
+    monkeypatch.setattr(jobs, "_JOBS", {"scores": jobs._JOBS["scores"]})
+    ready.replace_snapshot("signings", NOW, {"signature": "old", "roles": [], "lists": {}})
+    later = NOW + timedelta(hours=36)  # new matches are now within the 48 hours before kick-off
+    before = len(ready.snapshots("prediction"))
+    run_due(ready, client, later)
+    assert len(ready.snapshots("prediction")) >= before and ready.job("scores").last_success
+
+
+def test_no_weak_spot_still_names_a_position_without_a_regular(ready):
+    data = {k: v for k, v in ready.snapshots("signings")[-1].items() if k not in ("id", "made_at")}
+    for r in data["roles"]:
+        r.update(gap=5.0)
+    next(r for r in data["roles"] if r["role"] == "ST").update(score=None, gap=0.0)
+    ready.replace_snapshot("signings", NOW, data)
+    page = browse(ready).get("/signings").text
+    assert "in every role" not in page and "no regular striker" in page.split("<main")[0].lower()

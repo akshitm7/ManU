@@ -69,7 +69,7 @@ A percentile says what share of others you beat. A normal score places that shar
 
 ### Feature engineering
 Turning raw data into inputs that help a model.
-- **Used in** [forecast.py](../united/forecast.py) (`_features`): builds recent form, usual minutes, expected goals per 90 minutes, venue and opponent strength.
+- **Used in** [forecast.py](../united/forecast.py) (`_features`): builds recent form, usual minutes, expected goals per 90 minutes, venue and opponent strength. [lineups.py](../united/lineups.py) (`roles`) reads a position label together with the formation, because the same label means different things.
 - **Why it matters:** on tables of data, better inputs usually help more than a fancier model.
 
 ### Ridge regression
@@ -133,11 +133,6 @@ The share of a group that someone beats. The 80th percentile means better than 8
 When a hidden cause makes two things move together, so one looks as if it causes the other.
 - **Used in** [evidence.py](../united/evidence.py): clearances go with losing, because losing teams defend more, and better teams do not make more tackles. They are left out for that reason.
 - **Why it matters:** it is the usual reason a pattern in data gives bad advice. More data does not fix it; clearer thinking or an experiment does.
-
-### Feature engineering
-Turning raw data into measures that mean something.
-- **Used in** [lineups.py](../united/lineups.py) (`roles`): the same position label means different things in different formations, so both are used to decide a player's role.
-- **Why it matters:** on tables of data, better inputs often help more than a cleverer model.
 
 ## Testing honestly
 

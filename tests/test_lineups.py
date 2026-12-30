@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -159,14 +160,45 @@ def test_download_goes_in_portions_and_continues(empty, client, world, only_big_
     assert asked(world) == []
 
 
-def test_connection_lost_midway_keeps_what_arrived(empty, client, world, only_big_five):
-    world.broken["event=1007"] = httpx.Response(503)
-    run_due(empty, client, NOW)
-    assert len(empty.league_matches()) == 11 and empty.job("league_matches").error
+def test_one_refused_match_does_not_hold_up_the_rest(empty, client, world, only_big_five):
+    for answer in (404, 503):
+        world.broken["event=1007"] = httpx.Response(answer)
+        now = NOW + timedelta(hours=7 * (answer == 503))
+        run_due(empty, client, now)
+        assert len(empty.league_matches()) == 11 and jobs.lineups_ready(empty, now)
     world.broken.clear()
     world.calls.clear()
-    run_due(empty, client, NOW + timedelta(minutes=6))
-    assert asked(world) == ["1007"] and empty.job("league_matches").error is None
+    run_due(empty, client, NOW + timedelta(hours=14))
+    assert asked(world) == ["1007"] and len(empty.league_matches()) == 12
+
+
+@pytest.mark.parametrize("answer", [httpx.Response(503), httpx.Response(429), httpx.ConnectError("offline"),
+                                    httpx.Response(200, content=b"<!DOCTYPE html>Back soon")])
+def test_outage_keeps_what_arrived_and_waits_before_trying_again(empty, client, world, only_big_five, monkeypatch, answer):
+    monkeypatch.setattr(jobs, "MATCHES_A_RUN", 4)
+    run_due(empty, client, NOW)
+    monkeypatch.setattr(jobs, "MATCHES_A_RUN", 300)
+    world.broken["summary?event="] = answer
+    run_due(empty, client, NOW + timedelta(seconds=20))
+    assert len(empty.league_matches()) == 4 and empty.job("league_matches").error
+    world.calls.clear()
+    run_due(empty, client, NOW + timedelta(seconds=40))
+    assert asked(world) == []  # no hammering
+    for i in range(1, 5):
+        run_due(empty, client, NOW + timedelta(minutes=6 * i))
+    world.broken.clear()
+    run_due(empty, client, NOW + timedelta(minutes=40))
+    assert len(empty.league_matches()) == 12 and empty.job("league_matches").error is None  # none was given up on
+
+
+def test_december_is_listed_again_after_a_long_break(empty, client, world, only_big_five):
+    run_due(empty, client, NOW)
+    world.calls.clear()
+    run_due(empty, client, datetime(2027, 2, 2, 12, tzinfo=timezone.utc))
+    assert len([c for c in world.calls if "dates=2026" in c]) == 5
+    world.calls.clear()
+    run_due(empty, client, datetime(2027, 2, 3, 12, tzinfo=timezone.utc))
+    assert not [c for c in world.calls if "dates=2026" in c] and [c for c in world.calls if "dates=2027" in c]
 
 
 def test_match_without_lineups_is_tried_three_times(empty, client, world, only_big_five):
@@ -218,3 +250,90 @@ def test_stats_wait_for_the_lineups(empty, client, world, only_big_five, monkeyp
     monkeypatch.setattr(jobs, "MATCHES_A_RUN", 5)
     run_due(empty, client, NOW)
     assert empty.job("player_stats").last_attempt is None and empty.job("player_stats").error is None
+
+
+def held_stats(store):
+    return store.snapshots("player_stats")[-1]["players"]
+
+
+@pytest.fixture
+def regulars(empty, client, world, only_big_five, monkeypatch):
+    monkeypatch.setattr(jobs, "REGULAR", 80)
+    monkeypatch.setattr(jobs, "current_season", lambda store, now: "2223")
+    run_due(empty, client, NOW)
+    return empty
+
+
+def test_numbers_from_both_clubs_are_added_up(empty, client, world, monkeypatch):
+    """ESPN's league total covers only a player's latest club."""
+    monkeypatch.setattr(jobs, "REGULAR", 80)
+    monkeypatch.setattr(jobs, "current_season", lambda store, now: "2223")
+    first = parse_summary(OWN_GOAL)
+    mover = next(s for s in first.spells if s.side == "home" and s.off - s.on >= 80)
+    stayer = next(s for s in first.spells if s.side == "away" and s.off - s.on >= 80)
+    later = replace(first, id="2", league="eng.1", home="Club eng.1", kickoff=first.kickoff + timedelta(days=30), spells=(mover,))
+    empty.save_league_matches([replace(first, home="Club esp.1"), later])
+    jobs._player_stats(empty, client, NOW)
+    saved = held_stats(empty)
+    assert saved[mover.player]["minutes"] == 2520 and saved[stayer.player]["minutes"] == 1260
+    asked_for = [c for c in world.calls if f"/athletes/{mover.player}/" in c]
+    assert len(asked_for) == 2 and all("/teams/" in c for c in asked_for)
+
+
+def test_club_missing_from_the_list_is_not_skipped_silently(regulars, client, world):
+    before = held_stats(regulars)
+    match = regulars.league_matches()[0]
+    one = next(s for s in match.spells if s.player in before)
+    regulars.save_league_matches([replace(match, id="99", home="Nowhere", away="Nowhere", spells=(one,))])
+    before[one.player] = {"minutes": 777}  # so that keeping the old numbers can be told from fetching new ones
+    regulars.replace_snapshot("player_stats", NOW, {"season": "2223", "players": before})
+    jobs._player_stats(regulars, client, NOW + timedelta(days=7))
+    assert held_stats(regulars)[one.player] == {"minutes": 777}
+
+
+def test_one_bad_player_answer_keeps_the_others_and_his_old_numbers(regulars, client, world):
+    before = held_stats(regulars)
+    bad, gone = list(before)[:2]
+    for answer in (httpx.Response(500), httpx.Response(200, json={"splits": {"categories": []}})):
+        world.broken[f"/athletes/{bad}/"] = answer
+        jobs._player_stats(regulars, client, NOW + timedelta(days=7))
+        assert held_stats(regulars) == before
+    world.broken[f"/athletes/{gone}/"] = httpx.Response(404)  # no numbers is an answer, not a failure
+    jobs._player_stats(regulars, client, NOW + timedelta(days=7))
+    assert set(held_stats(regulars)) == set(before) - {gone}
+
+
+def test_player_numbers_stop_early_when_espn_is_down(regulars, client, world, monkeypatch):
+    before = held_stats(regulars)
+    monkeypatch.setattr(jobs, "BATCH", 5)
+    world.broken["/athletes/"] = httpx.Response(500)
+    world.calls.clear()
+    with pytest.raises(httpx.HTTPStatusError):
+        jobs._player_stats(regulars, client, NOW + timedelta(days=7))
+    assert held_stats(regulars) == before and len([c for c in world.calls if "/athletes/" in c]) <= 5 * 3
+
+
+def test_players_without_minutes_are_left_out(regulars, client, world):
+    one = next(iter(held_stats(regulars)))
+    world.broken[f"/athletes/{one}/"] = httpx.Response(200, json={"splits": {"categories": [{"stats": [{"name": "minutes", "value": 0}]}]}})
+    jobs._player_stats(regulars, client, NOW + timedelta(days=7))
+    assert one not in held_stats(regulars)
+
+
+def test_no_regulars_yet_keeps_the_old_numbers(regulars, client, monkeypatch):
+    before = held_stats(regulars)
+    monkeypatch.setattr(jobs, "current_season", lambda store, now: "2324")
+    jobs._player_stats(regulars, client, NOW + timedelta(days=7))
+    assert held_stats(regulars) == before
+
+
+def test_one_failed_squad_keeps_its_old_players(regulars, client, world):
+    before = regulars.targets()
+    monkey = "/ger.1/teams/1/roster"
+    world.broken[monkey] = httpx.Response(500)
+    jobs._rosters(regulars, client, NOW + timedelta(days=7))
+    assert regulars.targets() == before
+    world.broken = {"/roster": httpx.Response(500)}
+    with pytest.raises(httpx.HTTPStatusError):
+        jobs._rosters(regulars, client, NOW + timedelta(days=7))
+    assert regulars.targets() == before

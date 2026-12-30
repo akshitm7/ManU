@@ -3,6 +3,7 @@ import hashlib
 import json
 import logging
 from collections import Counter
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -14,7 +15,7 @@ from united.config import FIRST_SEASON, TEAM, season_code
 from united.domain import CLUBS, Fixture, Match
 from united.lineup import update_forecasts
 from united.lineups import (
-    LEAGUES, PLAYER_STATS, ROSTER, SCOREBOARD, SUMMARY, TEAMS, parse_player_stats, parse_roster, parse_scoreboard,
+    LEAGUES, PLAYER_STATS, ROSTER, SCOREBOARD, SUMMARY, TEAM_STATS, TEAMS, LeagueMatch, parse_player_stats, parse_roster, parse_scoreboard,
     parse_summary, parse_teams,
 )
 from united.players import (
@@ -50,6 +51,9 @@ URGENT = {"scores": timedelta(seconds=60), "players": timedelta(minutes=5), "lea
 QUIET = ("league_matches", "rosters", "player_stats")  # large downloads, never run while a match is live
 AFTER_LINEUPS = ("player_stats",)  # these wait until the first download has finished
 AT_ONCE = 6  # requests to ESPN
+BATCH = 50  # saved and checked for an outage after each
+REFUSED = (403, 429)  # ESPN is turning us away, whatever we ask for
+ENOUGH = 500  # regulars across the leagues before a new season's list replaces the last one
 TRIES = 3  # for a match without usable line-ups: ESPN may publish them late
 REGULAR = 450  # league minutes this season before a player is considered
 MATCHES_A_RUN = 300  # so that other jobs keep their timing during the first download
@@ -62,7 +66,7 @@ def due(name: str, state: JobState, now: datetime, urgent: bool) -> bool:
         return True
     wait = URGENT[name] if urgent and name in URGENT else EVERY[name]
     if state.error:
-        wait = min(wait, RETRY)
+        wait = RETRY if name in QUIET else min(wait, RETRY)
     return now - state.last_attempt >= wait
 
 
@@ -208,40 +212,48 @@ def _league_matches(store: Store, client: httpx.Client, now: datetime, first: in
     first = first or _last_season(store, now)
     progress = _collection(store)
     listed, tries = dict(progress["listed"]), dict(progress["tries"])
+    closed = set(progress.get("closed", []))  # years listed after they ended, so nothing in them is missing
     refresh = not missing_matches(store, first)
+
+    def save_progress() -> None:
+        store.replace_snapshot("league_progress", now, {"listed": listed, "tries": tries, "closed": sorted(closed)})
+
     if refresh:
         wanted = [(league, y) for league in LEAGUES for y in range(first, now.year + 1)
-                  if f"{league}/{y}" not in listed or y >= now.year - (now.month == 1)]
+                  if f"{league}/{y}" not in closed or y >= now.year - (now.month == 1)]
         with ThreadPoolExecutor(AT_ONCE) as pool:
             for (league, y), found in zip(wanted, pool.map(
                     lambda w: parse_scoreboard(fetch(client, SCOREBOARD.format(league=w[0], year=w[1]))), wanted)):
                 listed[f"{league}/{y}"] = found
         if not any(listed.values()):
             raise BadPayload("no matches listed")
-        store.replace_snapshot("league_progress", now, {"listed": listed, "tries": tries})
-
-    failures: list[Exception] = []
+        closed |= {f"{league}/{y}" for league, y in wanted if y < now.year}
+        save_progress()
 
     def get(key: str):
+        """The match, None without usable line-ups, or what went wrong."""
         league, match = key.split("/")
         try:
             return match, parse_summary(fetch(client, SUMMARY.format(league=league, match=match)))
-        except BadPayload as e:
-            log.warning("match %s skipped: %s", key, e)
-            return match, None
-        except httpx.HTTPError as e:
-            failures.append(e)
-            return match, failures
+        except (httpx.HTTPError, BadPayload) as e:
+            return match, e
 
     todo = missing_matches(store, first, again=refresh)[:MATCHES_A_RUN]
     with ThreadPoolExecutor(AT_ONCE) as pool:
-        for start in range(0, len(todo), 50):
-            found = list(pool.map(get, todo[start:start + 50]))
-            store.save_league_matches([m for _, m in found if m is not None and m is not failures])
-            tries.update({i: tries.get(i, 0) + 1 for i, m in found if m is None})
-            store.replace_snapshot("league_progress", now, {"listed": listed, "tries": tries})
-            if failures:
-                raise failures[0]
+        for start in range(0, len(todo), BATCH):
+            found = dict(pool.map(get, todo[start:start + BATCH]))
+            store.save_league_matches([m for m in found.values() if isinstance(m, LeagueMatch)])
+            failed = {i: e for i, e in found.items() if isinstance(e, Exception)}
+            outage = [e for e in failed.values() if isinstance(e, httpx.TransportError)
+                      or isinstance(e, httpx.HTTPStatusError) and e.response.status_code in REFUSED]
+            if not outage and len(failed) > max(5, len(found) / 2):
+                outage = list(failed.values())
+            if outage:  # nothing is wrong with these matches, so it does not count as a try
+                raise outage[0]
+            for i, e in failed.items():
+                log.warning("match %s skipped: %r", i, e)
+            tries.update({i: tries.get(i, 0) + 1 for i, m in found.items() if not isinstance(m, LeagueMatch)})
+            save_progress()
 
 
 def collect(store: Store, first: int) -> None:
@@ -253,34 +265,80 @@ def collect(store: Store, first: int) -> None:
             _league_matches(store, client, now, first)
 
 
-def _rosters(store: Store, client: httpx.Client, now: datetime) -> None:
+def _each(get: Callable, items: list) -> tuple[dict, list]:
+    """Get every item, returning the answers and the items that failed. Stops early if too many do."""
+    found, failed = {}, {}
+
+    def attempt(item):
+        try:
+            return get(item)
+        except (httpx.HTTPError, BadPayload) as e:
+            return e
+
     with ThreadPoolExecutor(AT_ONCE) as pool:
-        clubs = [(league, t) for league, teams in zip(LEAGUES, pool.map(
-            lambda x: parse_teams(fetch(client, TEAMS.format(league=x))), LEAGUES)) for t in teams]
-        found = pool.map(lambda c: parse_roster(fetch(client, ROSTER.format(league=c[0], team=c[1])), c[0]), clubs)
-        store.save_targets([t for roster in found for t in roster])
+        for start in range(0, len(items), BATCH):
+            batch = items[start:start + BATCH]
+            for item, answer in zip(batch, pool.map(attempt, batch)):
+                (failed if isinstance(answer, Exception) else found)[item] = answer
+            if len(failed) >= max(3, len(items) / 20):
+                raise next(iter(failed.values()))
+    for item, e in failed.items():
+        log.warning("%s kept as before: %r", item, e)
+    return found, list(failed)
+
+
+def _clubs(client: httpx.Client) -> dict[tuple[str, str], str]:
+    """Each club's id by league and name."""
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        teams = pool.map(lambda x: parse_teams(fetch(client, TEAMS.format(league=x))), LEAGUES)
+        return {(league, name): i for league, found in zip(LEAGUES, teams) for name, i in found.items()}
+
+
+def _rosters(store: Store, client: httpx.Client, now: datetime) -> None:
+    ids = _clubs(client)
+    found, failed = _each(lambda c: parse_roster(fetch(client, ROSTER.format(league=c[0], team=ids[c])), c[0]), list(ids))
+    kept = [t for t in store.targets() if (t.league, t.club) in failed]
+    # A player who has moved is listed by his new club last, which replaces the old entry.
+    store.save_targets(kept + [t for roster in found.values() for t in roster])
 
 
 def _player_stats(store: Store, client: httpx.Client, now: datetime) -> None:
     """Season totals for every regular player, used as evidence beside a suggested signing."""
-    season, minutes, where = current_season(store, now), Counter(), {}
+    season, minutes, clubs = current_season(store, now), Counter(), {}
     for m in store.league_matches(season):
         for s in m.spells:
             minutes[s.player] += s.off - s.on
-            where[s.player] = m.league  # the league he played in last
+            clubs.setdefault(s.player, {})[m.league, m.home if s.side == "home" else m.away] = None
+    regulars = [p for p, n in minutes.items() if n >= REGULAR]
+    if not regulars:
+        return  # a new season has begun: last season's numbers stay until there are some
+    year = 2000 + int(season[:2])
+    ids = _clubs(client) if any(len(clubs[p]) > 1 for p in regulars) else {}
 
-    def get(player: str) -> tuple[str, dict]:
-        url = PLAYER_STATS.format(league=where[player], year=2000 + int(season[:2]), player=player)
-        try:
-            return player, parse_player_stats(fetch(client, url))
-        except httpx.HTTPStatusError as e:
-            if e.response.status_code == 404:  # a few players have none
-                return player, {}
-            raise
+    def get(player: str) -> Counter:
+        """His totals. ESPN's league total covers only his latest club, so a player who moved is added up by club."""
+        spells = list(clubs[player])
+        if len(spells) == 1:
+            urls = [PLAYER_STATS.format(league=spells[0][0], year=year, player=player)]
+        elif unknown := [c for c in spells if c not in ids]:
+            raise BadPayload(f"unknown club: {unknown[0][1]}")
+        else:
+            urls = [TEAM_STATS.format(league=c[0], year=year, team=ids[c], player=player) for c in spells]
+        total = Counter()
+        for url in urls:
+            try:
+                total.update(parse_player_stats(fetch(client, url)))
+            except httpx.HTTPStatusError as e:
+                if e.response.status_code != 404:  # a few players have none
+                    raise
+        return total
 
-    with ThreadPoolExecutor(AT_ONCE) as pool:
-        found = {p: stats for p, stats in pool.map(get, [p for p, n in minutes.items() if n >= REGULAR]) if stats}
-    store.replace_snapshot("player_stats", now, {"season": season, "players": found})
+    found, failed = _each(get, regulars)
+    saved = store.snapshots("player_stats")
+    before = saved[-1]["players"] if saved and saved[-1]["season"] == season else {}
+    players = {p: before.get(p) if p in failed else found[p] for p in regulars}
+    store.replace_snapshot("player_stats", now, {
+        "season": season, "players": {p: stats for p, stats in players.items() if stats and stats["minutes"] > 0}})
 
 
 def update_signings(store: Store, now: datetime) -> None:
@@ -288,14 +346,17 @@ def update_signings(store: Store, now: datetime) -> None:
     stats, season = store.snapshots("player_stats"), current_season(store, now)
     if not stats or stats[-1]["season"] != season or not store.targets() or not lineups_ready(store, now):
         return
-    signature = [season, len(store.held_match_ids()), stats[-1]["made_at"], str(store.job("rosters").last_success)]
     saved = store.snapshots("signings")
+    if saved and saved[-1].get("season", season) != season and len(stats[-1]["players"]) < ENOUGH:
+        return
+    signature = [season, len(store.held_match_ids()), stats[-1]["made_at"], str(store.job("rosters").last_success)]
     if saved and saved[-1]["signature"] == signature:
         return
     first = _last_season(store, now)
     found = report(store.league_matches(season_code(datetime(first, 8, 1).date())), season, stats[-1]["players"],
                    store.targets(), store.squad(TEAM))
-    store.replace_snapshot("signings", now, {**found, "signature": signature})
+    if found["roles"]:
+        store.replace_snapshot("signings", now, {**found, "signature": signature})
 
 
 def collected(store: Store, now: datetime) -> tuple[int, int]:
@@ -349,7 +410,10 @@ def run_due(store: Store, client: httpx.Client, now: datetime) -> list[str]:
     if ran:
         rebuild(store, now)
         _backfill(store, now)
-        update_signings(store, now)
+        try:
+            update_signings(store, now)
+        except Exception:  # noqa: BLE001 - predictions must still be recorded before kick-off
+            log.exception("signings could not be ranked")
     _freeze_predictions(store, now)
     _forecast_players(store, now)
     return ran

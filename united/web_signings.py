@@ -4,7 +4,7 @@ from datetime import datetime
 
 from fastapi import FastAPI, Request
 
-from united.jobs import collected
+from united.jobs import collected, current_season
 from united.store import Store
 
 _WIDEST = 38  # percent of the chart's width for the biggest gap, leaving room for its label
@@ -31,5 +31,7 @@ def add_signing_pages(app: FastAPI, store: Store, clock: Callable[[], datetime],
         data = saved[-1]
         widest = max(abs(r["gap"]) for r in data["roles"]) or 1
         rows = [{**r, "width": round(_WIDEST * abs(r["gap"]) / widest, 1)} for r in data["roles"]]
-        return show(request, "signings", data=data, rows=rows, top=top, picks=data["lists"]["everyone" if top else "realistic"],
+        old = data["season"] if data["season"] != current_season(store, clock()) else None
+        unfilled = [r["name"].lower() for r in data["roles"] if r["score"] is None]
+        return show(request, "signings", data=data, old=old and f"20{old[:2]}/{old[2:]}", unfilled=unfilled, rows=rows, top=top, picks=data["lists"]["everyone" if top else "realistic"],
                     ours={r["role"]: r for r in data["roles"]}, plural=plural)

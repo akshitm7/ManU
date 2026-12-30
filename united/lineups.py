@@ -13,6 +13,7 @@ TEAMS = SITE + "/teams"
 ROSTER = SITE + "/teams/{team}/roster"
 PLAYER_STATS = ("https://sports.core.api.espn.com/v2/sports/soccer/leagues/{league}/seasons/{year}/types/1/athletes/"
                 "{player}/statistics")
+TEAM_STATS = PLAYER_STATS.replace("/athletes/", "/teams/{team}/athletes/")  # one club only
 LEAGUES = {"eng.1": "Premier League", "esp.1": "La Liga", "ger.1": "Bundesliga", "ita.1": "Serie A", "fra.1": "Ligue 1"}
 FIRST_YEAR = 2022  # the earliest season used, and only to test united.value
 _ROLES = {
@@ -163,8 +164,9 @@ def parse_player_stats(raw: bytes) -> dict[str, float]:
 
 
 @strict
-def parse_teams(raw: bytes) -> list[str]:
-    teams = [t["team"]["id"] for t in json.loads(raw)["sports"][0]["leagues"][0]["teams"]]
+def parse_teams(raw: bytes) -> dict[str, str]:
+    """Each club's id by name."""
+    teams = {t["team"]["displayName"]: t["team"]["id"] for t in json.loads(raw)["sports"][0]["leagues"][0]["teams"]}
     if not teams:
         raise BadPayload("no clubs")
     return teams

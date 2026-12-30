@@ -47,7 +47,7 @@ class Weakness:
     role: str
     score: float | None  # United's regulars there, 0 to 100, weighted by minutes; None without one
     middle: float  # the middle Premier League club
-    players: list[tuple[str, int]]  # United's, with this season's minutes there
+    players: list[tuple[str, int]]  # United's, with their minutes this season
 
     @property
     def gap(self) -> float:

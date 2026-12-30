@@ -4,24 +4,26 @@
 {% block hero %}
 {% if not data %}
 <h1>Scouting Europe</h1>
-<p class="when">{% if total %}{{ "{:,}".format(held) }} of {{ "{:,}".format(total) }} matches downloaded. {% endif %}The first run collects two seasons of the big five leagues, which takes about ten minutes. This page fills in when it is done.</p>
+{% if total and held == total %}<p class="when">All {{ "{:,}".format(total) }} matches are in. Player numbers come next. Early in a season the list waits until players have enough minutes, which takes about six rounds.</p>
+{% else %}<p class="when">{% if total %}{{ "{:,}".format(held) }} of {{ "{:,}".format(total) }} matches downloaded. {% endif %}The first run collects two seasons of the big five leagues, which takes about ten minutes. This page fills in when it is done.</p>{% endif %}
 {% elif rows[0].gap < 0 %}
 <h1>Weakest at {{ rows[0].name|lower }}</h1>
-<p class="when">Compared with the middle Premier League club, using this season's published numbers.</p>
+<p class="when">Compared with the middle Premier League club, using {{ old or "this season's" }} published numbers.</p>
 {% else %}
 <h1>No clear weak spot</h1>
-<p class="when">United match or beat the middle Premier League club in every role, on this season's published numbers.</p>
+<p class="when">United match or beat the middle Premier League club {% if unfilled %}wherever they have a regular, but have no regular {{ unfilled|join(" or ") }}{% else %}in every role{% endif %}, on {{ old or "this season's" }} published numbers.</p>
 {% endif %}
 {% endblock %}
 {% block main %}
 {% if data %}
+{% if old %}<p>Based on {{ old }} until enough of this season has been played. Players may have moved since.</p>{% endif %}
 <section>
   <h2>How each position compares</h2>
   <table class="gaps">
     <thead><tr><th scope="col">Position</th><th scope="col">Behind or ahead of the middle Premier League club</th></tr></thead>
     <tbody>{% for r in rows %}
       <tr><th scope="row">{{ r.name }} <small>{% for name, minutes in r.players %}{{ name }}{{ ", " if not loop.last }}{% endfor %}</small></th>
-      <td>{% if r.score is none %}<small>No regular this season</small>{% else %}<div class="gap {{ 'behind' if r.gap < 0 else 'ahead' }}" title="United {{ '%.0f'|format(r.score) }}, middle club {{ '%.0f'|format(r.middle) }}"><i style="width:{{ r.width }}%"></i><span style="{{ 'right' if r.gap < 0 else 'left' }}:calc(50% + {{ r.width }}% + .4rem)">{{ "%+.0f"|format(r.gap)|replace("-", "−") }}</span></div>{% endif %}</td></tr>
+      <td>{% if r.score is none %}<small>No regular</small>{% else %}<div class="gap {{ 'behind' if r.gap < 0 else 'ahead' }}" title="United {{ '%.0f'|format(r.score) }}, middle club {{ '%.0f'|format(r.middle) }}"><i style="width:{{ r.width }}%"></i><span style="{{ 'right' if r.gap < 0 else 'left' }}:calc(50% + {{ r.width }}% + .4rem)">{{ "%+.0f"|format(r.gap)|replace("-", "−") }}</span></div>{% endif %}</td></tr>
     {% endfor %}</tbody>
   </table>
   <p class="note">Each player is scored from 0 to 100 against others in the same position, from {{ "{:,}".format(data.compared) }} regulars in Europe's big five leagues. 50 is the middle.</p>

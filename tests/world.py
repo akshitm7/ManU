@@ -157,9 +157,10 @@ class World:
             return httpx.Response(200, content=(Path(__file__).parent / "fixtures" / "espn_player_stats.json").read_bytes())
         if "/roster" in url:
             return httpx.Response(200, json={"team": {"displayName": f"Club {league}"}, "athletes": [
-                {"id": f"{league}-{i}", "displayName": f"Player {i}", "age": 20 + i} for i in range(3)]})
+                {"id": f"{league}-{i}", "displayName": f"Player {i}", "age": 20 + i} for i in range(3 if "/teams/1/" in url else 0)]})
         if url.endswith("/teams"):
-            return httpx.Response(200, json={"sports": [{"leagues": [{"teams": [{"team": {"id": "1"}}]}]}]})
+            return httpx.Response(200, json={"sports": [{"leagues": [{"teams": [
+                {"team": {"id": i, "displayName": n}} for i, n in (("1", f"Club {league}"), ("2", "Real Sociedad"), ("3", "Valencia"))]}]}]})
         if "standings" in url:
             fx = sources.parse_fpl_fixtures(json.dumps(self.fixtures).encode(), json.dumps(
                 {"teams": [{"id": i + 1, "name": _CLUBS[n][0]} for i, n in enumerate(NAMES)]}).encode())
