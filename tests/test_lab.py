@@ -1,4 +1,6 @@
 from collections import Counter
+from dataclasses import replace
+from datetime import timedelta
 
 import numpy as np
 import pytest
@@ -147,6 +149,20 @@ def test_player_who_has_never_played_works(lab):
 def test_effect_is_capped():
     lam, mu = rates(Side(9.0, 0.0), Side(1.0, 1.0), 1.5, 1.2)
     assert lam <= 1.5 * np.exp(0.15) + 1e-9 and mu <= 1.2 * np.exp(0.3) + 1e-9
+
+
+def test_new_season_starts_from_last_seasons_defence(lab):
+    """August: fixtures for the new season exist, but nobody has played in it."""
+    lab.save_fixtures("2728", [replace(f, kickoff=f.kickoff and f.kickoff + timedelta(days=364), home_goals=None, away_goals=None, finished=False)
+                               for f in lab.fixtures("2627")])
+    summer = NOW + timedelta(days=200)
+    players = sheet(lab, summer)
+    last = last_line_up(lab, players, summer)
+    base = side(last.played, last.formation, players)
+    assert base.defence > 0.9 and players[labworld.CODES["Shaw"]].minutes > 90
+    labworld.change(lab, "Dalot", status="u", chance=0.0)
+    players = sheet(lab, summer)
+    assert last_line_up(lab, players, summer).replaced == [("Dalot", "Mazraoui")]
 
 
 # --- Playing it out ---

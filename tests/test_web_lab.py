@@ -1,6 +1,6 @@
 import json
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 
@@ -33,7 +33,7 @@ def team(store, *swaps, **change):
     slots = list(d["last"]["slots"])
     for old, new in swaps:
         slots[slots.index(labworld.CODES[old])] = labworld.CODES[new]
-    return {"formation": d["last"]["formation"], "slots": slots} | change
+    return {"fixture": d["fixture"], "formation": d["last"]["formation"], "slots": slots} | change
 
 
 def test_page_opens_with_the_last_line_up(lab):
@@ -116,6 +116,7 @@ def test_lab_never_changes_the_real_odds(lab):
 
 def test_line_up_is_saved_with_the_call_and_kept(lab):
     f, t = upcoming(lab), team(lab, ("Mount", "Cunha"))
+    del t["fixture"]
     body = {"fixture": f.id, "home": 2, "away": 1}
     c = browse(lab)
     assert c.post("/api/call", json=body | {"lineup": t}).status_code == 200
@@ -157,3 +158,26 @@ def test_new_opponent_never_seen_before_still_plays(store):
     labworld.fill(store, rival="Some Other Club")
     r = browse(store).post("/api/lab/play", json=team(store))
     assert r.status_code == 200 and r.json()["events"]
+
+
+def test_stand_ins_are_in_your_teams_odds_from_the_start(lab):
+    labworld.change(lab, "Lammens", status="i", chance=0.0)
+    d, r = data(lab), browse(lab).post("/api/lab/odds", json=team(lab)).json()
+    assert d["start"] == {k: r[k] for k in ("chances", "goals")} and d["base"] == r["base"]
+    assert d["start"]["goals"][1] > d["base"]["goals"][1]
+    row = re.search(r'id="yours">(.*?)</tr>', browse(lab).get("/lab").text, re.S)[1]
+    assert f"{d['start']['goals'][1]:.2f}" in row
+
+
+def test_open_page_does_not_move_on_to_the_next_opponent(lab):
+    t = team(lab)
+    for path in ("odds", "play"):
+        r = browse(lab, KICKOFF + timedelta(minutes=5)).post(f"/api/lab/{path}", json=t)
+        assert r.status_code == 409 and "kicked off" in r.json()["detail"]
+
+
+def test_style_card_dates_from_the_seasons_start_for_a_manager_already_there(lab, monkeypatch):
+    monkeypatch.setattr("united.web_lab.MANAGER", ("Some Manager", date(2025, 1, 1)))
+    first = min(t.kickoff for t in lab.styles("2627"))
+    page = browse(lab).get("/lab").text
+    assert f"since {first.day} {first:%B %Y}" in page and "2025" not in re.search(r"From \d+ match.*?</p>", page, re.S)[0]

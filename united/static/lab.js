@@ -7,6 +7,9 @@ let formation = lab.last.formation, slots = [...lab.last.slots], chosen = null, 
 
 const places = () => lab.formations[formation];
 const team = () => ({ formation, slots });
+// The team and a typed score are both kept safe from a reload until saved or put back.
+let teamChanged = false, scoreTyped = false, watched = false;
+const guard = () => { if (teamChanged || scoreTyped || watched) document.body.dataset.unsaved = "yes"; else delete document.body.dataset.unsaved; };
 const isLast = () => formation === lab.last.formation && slots.every((c, i) => c === lab.last.slots[i]);
 
 async function send(path, body) {
@@ -64,10 +67,12 @@ function draw() {
 
 async function price() {
   const mine = ++latest, cells = $("yours").querySelectorAll("td");
+  const fill = (row, r) => [...r.chances.map((c) => `${c}%`), ...r.goals.map((g) => g.toFixed(2))].forEach((text, i) => { row[i].textContent = text; });
   try {
-    const r = isLast() ? lab.base : await send("/api/lab/odds", team());
+    const r = await send("/api/lab/odds", { ...team(), fixture: lab.fixture });
     if (mine !== latest) return;
-    [...r.chances.map((c) => `${c}%`), ...r.goals.map((g) => g.toFixed(2))].forEach((text, i) => { cells[i].textContent = text; });
+    fill(cells, r);
+    fill($("before").querySelectorAll("td"), r.base);
     $("play").disabled = false;
   } catch (e) {
     if (mine !== latest) return;
@@ -78,7 +83,9 @@ async function price() {
 }
 
 function changed() {
-  if (isLast()) delete document.body.dataset.unsaved; else document.body.dataset.unsaved = "yes";
+  teamChanged = !isLast();
+  watched = false;
+  guard();
   stopMatch();
   $("match").hidden = true;
   $("play").textContent = "Play the match";
@@ -178,24 +185,28 @@ $("play").addEventListener("click", async () => {
   $("play-status").textContent = "";
   const played = JSON.stringify(team());
   try {
-    const match = await send("/api/lab/play", team());
+    const match = await send("/api/lab/play", { ...team(), fixture: lab.fixture });
     if (played !== JSON.stringify(team())) return; // the team changed meanwhile
-    document.body.dataset.unsaved = "yes"; // keep the match on the page
+    watched = true; // keep the match on the page
+    guard();
     show(match);
   } catch (e) { $("play-status").textContent = e.message; $("play").disabled = false; }
 });
 
 // --- Saving ---
 const labCall = $("lab-call");
-labCall.addEventListener("input", () => { document.body.dataset.unsaved = "yes"; });
+labCall.addEventListener("input", () => { scoreTyped = true; guard(); });
 labCall.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const status = $("lab-call-status"), { home, away } = labCall.elements, mine = team();
+  const status = $("lab-call-status"), home = labCall.elements.home.value, away = labCall.elements.away.value;
+  const mine = { formation, slots: [...slots] };
   status.textContent = "Saving…";
   try {
-    await send("/api/call", { fixture: lab.fixture, home: +home.value, away: +away.value, lineup: { ...mine, slots: [...mine.slots] } });
-    delete document.body.dataset.unsaved;
-    status.textContent = `Saved ${home.value}–${away.value} with your ${mine.formation}.`;
+    await send("/api/call", { fixture: lab.fixture, home: +home, away: +away, lineup: mine });
+    if (home === labCall.elements.home.value && away === labCall.elements.away.value) scoreTyped = false;
+    if (JSON.stringify(mine) === JSON.stringify(team())) teamChanged = false;
+    guard();
+    status.textContent = `Saved ${home}–${away} with your ${mine.formation}.`;
   } catch (error) { status.textContent = error.message; }
 });
 

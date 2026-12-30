@@ -4,7 +4,7 @@ The lab starts from the app's own odds for United's next match and moves them wh
 
 ## The test
 
-For 330 Premier League matches of 2025/26, each side's real starting eleven was compared with the eleven that started its previous match, just as the lab compares yours with United's last one. The size of the effect was fixed beforehand, from 2022/23 to 2024/25. Nothing was tuned on 2025/26.
+For 330 Premier League matches of 2025/26, each side's real starting eleven was compared with the eleven that started its previous match, much as the lab compares yours with United's last one. The test uses four broad positions for attack where the lab uses eight, and has no rule for players out of position. The size of the effect was fixed beforehand, from 2022/23 to 2024/25. Nothing was tuned on 2025/26.
 
 | | Log loss (lower is better) |
 |---|---|

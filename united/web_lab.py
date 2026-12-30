@@ -17,7 +17,7 @@ from united.lab import BadEleven, check, conversion, goal_times, last_line_up, p
 from united.lab_check import RESULT
 from united.lineups import ROLES
 from united.playout import play
-from united.signings import CLUB
+from united.signings import CLUB, previous
 from united.store import Store
 from united.strength import Strengths, score_grid
 from united.styles import style_of
@@ -32,6 +32,10 @@ MEASURES = [  # name, label, what it is measured in
 class Team(BaseModel):
     formation: str
     slots: list[StrictInt]
+
+
+class TeamFor(Team):
+    fixture: StrictInt  # the match the open page is about
 
 
 def own_page(request: Request) -> None:
@@ -55,7 +59,8 @@ def add_lab_pages(app: FastAPI, store: Store, clock: Callable[[], datetime], sho
         with lock:
             if held.get("key") != key:
                 players = sheet(store, now)
-                held.update(key=key, players=players, last=last_line_up(store, players, now), styles=store.styles(season))
+                held.update(key=key, players=players, last=last_line_up(store, players, now), 
+                            styles=store.styles(season) or store.styles(previous(season)))
             return held["players"], held["last"], held["styles"]
 
     def upcoming():
@@ -63,9 +68,11 @@ def add_lab_pages(app: FastAPI, store: Store, clock: Callable[[], datetime], sho
         fixtures = store.fixtures(current_season(store, now))
         return next_fixture([f for f in fixtures if f.kickoff is None or f.kickoff > now])
 
-    def ready():
+    def ready(fixture: int):
         players, last, styles = load()
         f = upcoming()
+        if f and f.id != fixture:
+            raise HTTPException(409, "This match has kicked off or moved. Reload the page to pick a team for the next one.")
         if not last or not f:
             raise HTTPException(409, "There is no line-up or no match to work with yet.")
         return players, last, styles, f
@@ -104,7 +111,7 @@ def add_lab_pages(app: FastAPI, store: Store, clock: Callable[[], datetime], sho
         if not last:
             return show(request, "lab", f=f, last=None)
         try:
-            base = odds(*goals(last.played, last.formation, players, last, f))
+            base, start = (odds(*goals(e, last.formation, players, last, f)) for e in (last.played, last.eleven))
         except HTTPException:
             return show(request, "loading")
 
@@ -127,11 +134,11 @@ def add_lab_pages(app: FastAPI, store: Store, clock: Callable[[], datetime], sho
                 text = (lambda v: f"{v:.0%}") if unit == "share" else (lambda v: f"{v:.0f}%") if unit else (lambda v: f"{v:.1f}")
                 card.append({"label": label, "value": text(m.value), "league": text(m.league), "range": f"{text(m.low)} to {text(m.high)}",
                              "differs": not m.low <= m.league <= m.high})
-        data = {"formations": {k: [asdict(s) for s in v] for k, v in FORMATIONS.items()}, "players": listed, "base": base, "saved": saved,
+        data = {"formations": {k: [asdict(s) for s in v] for k, v in FORMATIONS.items()}, "players": listed, "base": base, "start": start, "saved": saved,
                 "last": {"formation": last.formation, "slots": last.eleven}, "jobs": ROLE_NAMES, "fixture": f.id, "home": f.home == TEAM}
         return show(request, "lab", f=f, last=last, data=data, when=when(f.kickoff), opponent=f.away if f.home == TEAM else f.home,
                     names={p.code: p.name for p in players.values()}, slots=FORMATIONS[last.formation], card=card, style=style,
-                    manager=name, since=since, test=json.loads(RESULT.read_text(encoding="utf-8")))
+                    manager=name, since=max(since, min(t.kickoff.date() for t in styles)) if styles else since, test=json.loads(RESULT.read_text(encoding="utf-8")))
 
     @app.post("/api/lab/arrange")
     def shape(team: Team, request: Request):
@@ -146,16 +153,17 @@ def add_lab_pages(app: FastAPI, store: Store, clock: Callable[[], datetime], sho
         return {"slots": slots}
 
     @app.post("/api/lab/odds")
-    def new_odds(team: Team, request: Request):
+    def new_odds(team: TeamFor, request: Request):
         own_page(request)
-        players, last, _, f = ready()
+        players, last, _, f = ready(team.fixture)
         checked(team, players)
-        return odds(*goals(team.slots, team.formation, players, last, f))
+        # The last line-up's odds go too, so both rows always come from the same version of the model.
+        return {**odds(*goals(team.slots, team.formation, players, last, f)), "base": odds(*goals(last.played, last.formation, players, last, f))}
 
     @app.post("/api/lab/play")
-    def play_match(team: Team, request: Request):
+    def play_match(team: TeamFor, request: Request):
         own_page(request)
-        players, last, styles, f = ready()
+        players, last, styles, f = ready(team.fixture)
         checked(team, players)
         if not styles:
             raise HTTPException(409, "Playing styles are still being measured. Try again in a few minutes.")

@@ -40,7 +40,7 @@ class LabPlayer:
     x: float | None  # the side he usually plays on
     chance: float
     available: bool
-    minutes: int  # this season
+    minutes: int  # this season, plus half of last season's
     xg: float  # a match, pulled towards his position's average
     xa: float
     defence: float  # his share of the minutes in goal and at the back in United's recent matches
@@ -88,6 +88,11 @@ def back_shares(matches: list[LeagueMatch], club: str) -> dict[str, float]:
     return {player: n / whole for player, n in held.items()}
 
 
+def recent(matches: list[LeagueMatch], now: datetime) -> list[LeagueMatch]:
+    """United's latest matches. Early in a season they reach back into the one before."""
+    return sorted((m for m in matches if CLUB in (m.home, m.away) and m.kickoff < now), key=lambda m: m.kickoff)[-RECENT:]
+
+
 def sheet(store: Store, now: datetime) -> Sheet:
     season = current_season(store, now)
     before = previous(season)
@@ -106,17 +111,13 @@ def sheet(store: Store, now: datetime) -> Sheet:
                 if player in ours:
                     labels[ours[player]][label] += 1
 
-    lately = sorted((m for m in found.matches if CLUB in (m.home, m.away) and m.season == season and m.kickoff < now), key=lambda m: m.kickoff)
-    back = {ours[player]: share for player, share in back_shares(lately[-RECENT:], CLUB).items() if player in ours}
+    back = {ours[player]: share for player, share in back_shares(recent(found.matches, now), CLUB).items() if player in ours}
     codes = {p.code for p in squad}
     totals: dict[int, np.ndarray] = defaultdict(lambda: np.zeros(3))
-    minutes = Counter()
     for weight, year in ((0.5, before), (1.0, season)):
         for m in store.player_matches(year):
             if m.code in codes:
                 totals[m.code] += np.array([m.minutes, m.xg, m.xa]) * weight
-                if year == season:
-                    minutes[m.code] += m.minutes
 
     for p in squad:
         r = record_of.get(p.code)
@@ -128,7 +129,7 @@ def sheet(store: Store, now: datetime) -> Sheet:
         n, xg, xa = totals[p.code]
         usual = found.usual[role]
         found[p.code] = LabPlayer(
-            p.code, p.name, role, frozenset(played | {role}), side, p.chance, p.status != "u" and p.chance > 0, minutes[p.code],
+            p.code, p.name, role, frozenset(played | {role}), side, p.chance, p.status != "u" and p.chance > 0, int(n),
             (90 * xg + SETTLED * usual[0]) / (n + SETTLED), (90 * xa + SETTLED * usual[1]) / (n + SETTLED), back.get(p.code, 0.0))
     return found
 
@@ -141,8 +142,7 @@ def last_line_up(store: Store, players: Sheet, now: datetime) -> LastLineUp | No
     at_home = match.home == CLUB
     starters = [s for s in match.spells if s.on == 0 and s.side == ("home" if at_home else "away")]
     codes = match_names(store.squad(TEAM), {s.player: s.name for s in starters})
-    lately = sorted((m for m in players.matches if CLUB in (m.home, m.away) and m.season == match.season and m.kickoff < now), key=lambda m: m.kickoff)
-    shares = back_shares(lately[-RECENT:], CLUB)
+    shares = back_shares(recent(players.matches, now), CLUB)
     style = next((t for t in store.styles(match.season) if t.match == match.id and t.team == CLUB), None)
     labels = style.starters if style else {}
     placed = []

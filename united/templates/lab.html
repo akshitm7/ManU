@@ -32,8 +32,8 @@
   <h2>What it does to the odds</h2>
   <div class="scroll"><table class="worth odds">
     <thead><tr><td></td><th scope="col">Win</th><th scope="col">Draw</th><th scope="col">Lose</th><th scope="col">United's goals</th><th scope="col">{{ opponent }}'s goals</th></tr></thead>
-    <tbody><tr><th scope="row">Last line-up</th>{% for c in data.base.chances %}<td>{{ c }}%</td>{% endfor %}{% for g in data.base.goals %}<td>{{ "%.2f"|format(g) }}</td>{% endfor %}</tr>
-    <tr class="now" id="yours"><th scope="row">Your team</th>{% for c in data.base.chances %}<td>{{ c }}%</td>{% endfor %}{% for g in data.base.goals %}<td>{{ "%.2f"|format(g) }}</td>{% endfor %}</tr></tbody>
+    <tbody><tr id="before"><th scope="row">Last line-up</th>{% for c in data.base.chances %}<td>{{ c }}%</td>{% endfor %}{% for g in data.base.goals %}<td>{{ "%.2f"|format(g) }}</td>{% endfor %}</tr>
+    <tr class="now" id="yours"><th scope="row">Your team</th>{% for c in data.start.chances %}<td>{{ c }}%</td>{% endfor %}{% for g in data.start.goals %}<td>{{ "%.2f"|format(g) }}</td>{% endfor %}</tr></tbody>
   </table></div>
   <p class="note">This is an experiment. Tried on {{ test.matches }} matches of 2025/26, moving the odds with the line-up made them {% if test.gain < 0 %}slightly worse{% else %}no clearly better{% endif %}, so use it to explore ideas, not to forecast. The odds on the other pages never use it.</p>
   <details><summary>How a change moves the odds</summary>

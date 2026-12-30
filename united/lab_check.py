@@ -1,7 +1,8 @@
 """Does moving the odds with the line-up help? Run `python -m united.lab_check` to repeat the test on 2025/26.
 
 For each side in each match, the eleven who really started are compared with the eleven who started its previous match,
-exactly as the Team lab compares your eleven with United's last one. Nothing is tuned here: the sizes were set from
+much as the Team lab compares your eleven with United's last one. Attack uses four broad positions here, not eight
+roles, and there is no rule for players out of position. Nothing is tuned here: the sizes were set from
 2022/23 to 2024/25 by united.availability.
 """
 import json

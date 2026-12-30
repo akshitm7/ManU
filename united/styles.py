@@ -20,6 +20,10 @@ _SHOTS = {
 }
 KINDS = (*_SHOTS, "open play")
 MEASURES = ("possession", "shots", "long_balls", "crosses")
+# How much each measure varies from match to match (variance, 2026/27 to December). It counts as twenty matches' worth of
+# evidence, because in the first weeks of a season clubs have played too few to show it themselves.
+_USUAL_SPREAD = {"possession": 118.0, "shots": 24.0, "long_balls": 19.0, "crosses": 1.95}
+_SPREAD_WEIGHT = 20
 _SURE = 1.28  # 80% of a normal distribution lies within this many standard errors
 
 
@@ -116,7 +120,9 @@ def style_of(rows: list[TeamMatch], team: str, since: date | None) -> Style | No
     for name, read in reads.items():
         values = [np.array([read(r) for r in found], dtype=float) for found in clubs.values()]
         league = float(np.concatenate(values).mean())
-        spread = float(np.concatenate([v - v.mean() for v in values]).var()) or 1e-9
+        around = float(sum(((v - v.mean()) ** 2).sum() for v in values))
+        free = sum(len(v) - 1 for v in values)  # each club's own average uses up one match
+        spread = (around + _SPREAD_WEIGHT * _USUAL_SPREAD[name]) / (free + _SPREAD_WEIGHT)
         value, error = _pull(np.array([read(r) for r in ours], dtype=float), spread, np.array([v.mean() for v in values]),
                              np.array([spread / len(v) for v in values]), league)
         measures[name] = Measure(value, league, max(value - _SURE * error, 0), value + _SURE * error)

@@ -134,3 +134,12 @@ def test_clubs_that_do_not_differ_still_give_a_range():
     for club in ("club 0", "club 7"):
         m = style_of(rows, club, None).measures["cross"]
         assert m.high - m.low > 0.01 and m.low < 0.1 < m.high
+
+
+@pytest.mark.parametrize("rounds", [1, 2])
+def test_start_of_a_season_claims_little(rounds):
+    rng = np.random.default_rng(3)
+    rows = [TeamMatch(f"{c}-{r}", f"Club {c}", datetime(2027, 8, 14 + r, tzinfo=timezone.utc), "4-3-3", 72.0 if c == 0 else float(rng.normal(50, 9)),
+                      450, 50, 15, 13, {"open play": 13}, {}, {}) for c in range(20) for r in range(rounds)]
+    m = style_of(rows, "Club 0", None).measures["possession"]
+    assert 50 < m.value < 68 and m.high - m.low > 6
